@@ -27,16 +27,8 @@ runs:
     - name: Install Opengrep
       shell: bash
       env:
-        OPENGREP_VERSION: ${{ inputs.opengrep-version }}
-        OPENGREP_BINARY: opengrep_linux_${{ runner.arch == 'ARM64' && 'aarch64' || 'x86' }}
-        OPENGREP_SHA256: ${{ runner.arch == 'ARM64' && inputs.opengrep-sha256-arm64 || inputs.opengrep-sha256 }}
+        INPUT_OPENGREP_VERSION: ${{ inputs.opengrep-version }}
+        INPUT_OPENGREP_SHA256: ${{ inputs.opengrep-sha256 }}
+        INPUT_OPENGREP_SHA256_ARM64: ${{ inputs.opengrep-sha256-arm64 }}
       run: |
-        # Downloads to a new directory, because the repository can contain a file or a directory with the name of the binary.
-        cd "$(mktemp -d)"
-        curl -fsSL -O "https://github.com/opengrep/opengrep/releases/download/${OPENGREP_VERSION}/${OPENGREP_BINARY}"
-        echo "${OPENGREP_SHA256}  ${OPENGREP_BINARY}" | sha256sum --check --status
-        # Installs in a directory that the job owns, so that a hosted runner or a container needs no root access and no sudo.
-        mkdir -p "${RUNNER_TEMP}/bin"
-        install -m 0755 "${OPENGREP_BINARY}" "${RUNNER_TEMP}/bin/opengrep"
-        echo "${RUNNER_TEMP}/bin" >> "$GITHUB_PATH"
-        "${RUNNER_TEMP}/bin/opengrep" --version
+        "${GITHUB_ACTION_PATH}/install_opengrep.sh"

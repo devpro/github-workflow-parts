@@ -23,24 +23,7 @@ runs:
     - name: Install kind and kubectl
       shell: bash
       env:
-        ARCH: ${{ runner.arch == 'ARM64' && 'arm64' || 'amd64' }}
-        KIND_VERSION: ${{ inputs.kind-version }}
-        KUBECTL_VERSION: ${{ inputs.kubectl-version }}
+        INPUT_KIND_VERSION: ${{ inputs.kind-version }}
+        INPUT_KUBECTL_VERSION: ${{ inputs.kubectl-version }}
       run: |
-        # Downloads to a new directory, because the repository can contain a file or a directory with the name of the binary.
-        cd "$(mktemp -d)"
-        KIND_BINARY="kind-linux-${ARCH}"
-        curl -fsSL -O "https://github.com/kubernetes-sigs/kind/releases/download/${KIND_VERSION}/${KIND_BINARY}"
-        curl -fsSL -O "https://github.com/kubernetes-sigs/kind/releases/download/${KIND_VERSION}/${KIND_BINARY}.sha256sum"
-        sha256sum --check --status "${KIND_BINARY}.sha256sum"
-        KUBECTL_URL="https://dl.k8s.io/release/${KUBECTL_VERSION}/bin/linux/${ARCH}/kubectl"
-        curl -fsSL -O "$KUBECTL_URL"
-        # Adds the file name, because the checksum file of kubectl contains only the hash.
-        echo "$(curl -fsSL "${KUBECTL_URL}.sha256")  kubectl" | sha256sum --check --status
-        # Installs in a directory that the job owns, so that a hosted runner or a container needs no root access and no sudo.
-        mkdir -p "${RUNNER_TEMP}/bin"
-        install -m 0755 "${KIND_BINARY}" "${RUNNER_TEMP}/bin/kind"
-        install -m 0755 kubectl "${RUNNER_TEMP}/bin/kubectl"
-        echo "${RUNNER_TEMP}/bin" >> "$GITHUB_PATH"
-        "${RUNNER_TEMP}/bin/kind" version
-        "${RUNNER_TEMP}/bin/kubectl" version --client
+        "${GITHUB_ACTION_PATH}/install_kind.sh"

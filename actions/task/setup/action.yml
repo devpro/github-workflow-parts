@@ -16,29 +16,6 @@ runs:
     - name: Install Task
       shell: bash
       env:
-        TASK_VERSION: ${{ inputs.task-version }}
-        TASK_TARBALL: task_linux_${{ runner.arch == 'ARM64' && 'arm64' || 'amd64' }}.tar.gz
+        INPUT_TASK_VERSION: ${{ inputs.task-version }}
       run: |
-        # Downloads to a new directory, because the repository can contain a file or a directory with the name of the binary.
-        cd "$(mktemp -d)"
-        BASE_URL="https://github.com/go-task/task/releases/download/${TASK_VERSION}"
-
-        echo "Downloading Task binary and checksums..."
-        curl -fsSL -O "${BASE_URL}/${TASK_TARBALL}"
-        curl -fsSL -O "${BASE_URL}/task_checksums.txt"
-
-        echo "Verifying checksum..."
-        if grep " ${TASK_TARBALL}$" task_checksums.txt | sha256sum --check --status; then
-          echo "Verification successful!"
-          tar -xzf "${TASK_TARBALL}" task
-          # Installs in a directory that the job owns, so that a hosted runner or a container needs no root access and no sudo.
-          mkdir -p "${RUNNER_TEMP}/bin"
-          mv task "${RUNNER_TEMP}/bin/task"
-          echo "${RUNNER_TEMP}/bin" >> "$GITHUB_PATH"
-          export PATH="${RUNNER_TEMP}/bin:$PATH"
-          rm -f "${TASK_TARBALL}" task_checksums.txt
-          task --version
-        else
-          echo "ERROR: Checksum verification failed!" >&2
-          exit 1
-        fi
+        "${GITHUB_ACTION_PATH}/install_task.sh"

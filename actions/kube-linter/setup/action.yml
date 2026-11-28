@@ -27,17 +27,8 @@ runs:
     - name: Install kube-linter
       shell: bash
       env:
-        KUBE_LINTER_VERSION: ${{ inputs.kube-linter-version }}
-        KUBE_LINTER_TARBALL: kube-linter-linux${{ runner.arch == 'ARM64' && '_arm64' || '' }}.tar.gz
-        KUBE_LINTER_SHA256: ${{ runner.arch == 'ARM64' && inputs.kube-linter-sha256-arm64 || inputs.kube-linter-sha256 }}
+        INPUT_KUBE_LINTER_VERSION: ${{ inputs.kube-linter-version }}
+        INPUT_KUBE_LINTER_SHA256: ${{ inputs.kube-linter-sha256 }}
+        INPUT_KUBE_LINTER_SHA256_ARM64: ${{ inputs.kube-linter-sha256-arm64 }}
       run: |
-        # Downloads to a new directory, because the repository can contain a file or a directory with the name of the binary.
-        cd "$(mktemp -d)"
-        curl -fsSL -O "https://github.com/stackrox/kube-linter/releases/download/${KUBE_LINTER_VERSION}/${KUBE_LINTER_TARBALL}"
-        echo "${KUBE_LINTER_SHA256}  ${KUBE_LINTER_TARBALL}" | sha256sum --check --status
-        tar -xzf "${KUBE_LINTER_TARBALL}" kube-linter
-        # Installs in a directory that the job owns, so that a hosted runner or a container needs no root access and no sudo.
-        mkdir -p "${RUNNER_TEMP}/bin"
-        mv kube-linter "${RUNNER_TEMP}/bin/kube-linter"
-        echo "${RUNNER_TEMP}/bin" >> "$GITHUB_PATH"
-        "${RUNNER_TEMP}/bin/kube-linter" version
+        "${GITHUB_ACTION_PATH}/install_kube_linter.sh"

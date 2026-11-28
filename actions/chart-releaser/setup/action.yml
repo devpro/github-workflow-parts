@@ -27,18 +27,8 @@ runs:
     - name: Install chart-releaser
       shell: bash
       env:
-        CHART_RELEASER_VERSION: ${{ inputs.chart-releaser-version }}
-        CHART_RELEASER_ARCH: ${{ runner.arch == 'ARM64' && 'arm64' || 'amd64' }}
-        CHART_RELEASER_SHA256: ${{ runner.arch == 'ARM64' && inputs.chart-releaser-sha256-arm64 || inputs.chart-releaser-sha256 }}
+        INPUT_CHART_RELEASER_VERSION: ${{ inputs.chart-releaser-version }}
+        INPUT_CHART_RELEASER_SHA256: ${{ inputs.chart-releaser-sha256 }}
+        INPUT_CHART_RELEASER_SHA256_ARM64: ${{ inputs.chart-releaser-sha256-arm64 }}
       run: |
-        # Downloads to a new directory, because the repository can contain a file or a directory with the name of the binary.
-        cd "$(mktemp -d)"
-        tarball="chart-releaser_${CHART_RELEASER_VERSION#v}_linux_${CHART_RELEASER_ARCH}.tar.gz"
-        curl -fsSL -O "https://github.com/helm/chart-releaser/releases/download/${CHART_RELEASER_VERSION}/${tarball}"
-        echo "${CHART_RELEASER_SHA256}  ${tarball}" | sha256sum --check --status
-        tar -xzf "${tarball}" cr
-        # Installs in a directory that the job owns, so that a hosted runner or a container needs no root access and no sudo.
-        mkdir -p "${RUNNER_TEMP}/bin"
-        mv cr "${RUNNER_TEMP}/bin/cr"
-        echo "${RUNNER_TEMP}/bin" >> "$GITHUB_PATH"
-        "${RUNNER_TEMP}/bin/cr" version
+        "${GITHUB_ACTION_PATH}/install_chart_releaser.sh"

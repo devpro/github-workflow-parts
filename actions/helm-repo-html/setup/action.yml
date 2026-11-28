@@ -27,17 +27,8 @@ runs:
     - name: Install helm-repo-html
       shell: bash
       env:
-        HELM_REPO_HTML_VERSION: ${{ inputs.helm-repo-html-version }}
-        HELM_REPO_HTML_TARBALL: helm-repo-html_Linux_${{ runner.arch == 'ARM64' && 'arm64' || 'x86_64' }}.tar.gz
-        HELM_REPO_HTML_SHA256: ${{ runner.arch == 'ARM64' && inputs.helm-repo-html-sha256-arm64 || inputs.helm-repo-html-sha256 }}
+        INPUT_HELM_REPO_HTML_VERSION: ${{ inputs.helm-repo-html-version }}
+        INPUT_HELM_REPO_HTML_SHA256: ${{ inputs.helm-repo-html-sha256 }}
+        INPUT_HELM_REPO_HTML_SHA256_ARM64: ${{ inputs.helm-repo-html-sha256-arm64 }}
       run: |
-        # Downloads to a new directory, because the repository can contain a file or a directory with the name of the binary.
-        cd "$(mktemp -d)"
-        curl -fsSL -O "https://github.com/halkeye/helm-repo-html/releases/download/${HELM_REPO_HTML_VERSION}/${HELM_REPO_HTML_TARBALL}"
-        echo "${HELM_REPO_HTML_SHA256}  ${HELM_REPO_HTML_TARBALL}" | sha256sum --check --status
-        tar -xzf "${HELM_REPO_HTML_TARBALL}" bin/helm-repo-html
-        # Installs in a directory that the job owns, so that a hosted runner or a container needs no root access and no sudo.
-        mkdir -p "${RUNNER_TEMP}/bin"
-        mv bin/helm-repo-html "${RUNNER_TEMP}/bin/helm-repo-html"
-        echo "${RUNNER_TEMP}/bin" >> "$GITHUB_PATH"
-        "${RUNNER_TEMP}/bin/helm-repo-html" --help > /dev/null
+        "${GITHUB_ACTION_PATH}/install_helm_repo_html.sh"

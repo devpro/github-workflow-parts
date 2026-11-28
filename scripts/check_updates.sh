@@ -114,8 +114,8 @@ pins() {
       name && /^    default:/ { gsub(/["'\'']/, "", $2); if ($2 != "") print name, $2, f; name = "" }
     ' "$file"
   done
-  # Reads the MongoDB server version from an expression, because the default is there and workflows can pass an empty input.
-  sed -nE "s/.*inputs\.mongodb-version \|\| '([0-9.]+)'.*/mongodb-server-version \1 actions\/mongodb\/start\/action.yml/p" actions/mongodb/start/action.yml
+  # Reads the MongoDB server version from the script, because the default is there and workflows can pass an empty input.
+  sed -nE 's/^mongodb_version="\$\{INPUT_MONGODB_VERSION:-([0-9.]+)\}"$/mongodb-server-version \1 actions\/mongodb\/start\/start_mongodb.sh/p' actions/mongodb/start/start_mongodb.sh
   # Reads the literal versions in the reusable workflows.
   # Excludes ci.yml, because it uses older versions to test the inputs.
   grep -HnoE '^\s+[a-z0-9-]+-version: v?[0-9][0-9.]*$' .github/workflows/reusable-*.yml \

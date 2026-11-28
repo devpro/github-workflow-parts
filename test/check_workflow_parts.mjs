@@ -221,19 +221,32 @@ function checkRunScripts(path, document) {
         fail(name, `${label} writes '\${{ ${expression} }}' into its script: use an env variable, so that the value does not run as code`)
       }
     }
-    if (/\$\?\s+-(eq|ne)/.test(script)) fail(name, `${label} tests $? after a command, but bash -e stops when the command fails`)
-    // Removes the comments, because a command in a comment does not run.
-    const code = lines(script).filter((line) => !line.trimStart().startsWith('#')).join('\n')
-    const joined = code.replaceAll('\\\n', ' ')
-    for (const [command] of joined.matchAll(/\bcurl\b[^\n|;&)]*/g)) {
-      const flags = command.split(/\s+/).filter((token) => token.startsWith('-')).join(' ')
-      if (!/(^|\s)(-[a-zA-Z]*[fw][a-zA-Z]*|--fail|--write-out)\b/.test(flags)) {
-        fail(name, `${label} calls curl without --fail or --write-out, so curl can save an HTTP error page as the download`)
-      }
+    checkShellCode(name, label, script)
+  }
+}
+
+// Checks the shell code of a run block or of a script file.
+function checkShellCode(name, label, script) {
+  if (/\$\?\s+-(eq|ne)/.test(script)) fail(name, `${label} tests $? after a command, but bash -e stops when the command fails`)
+  // Removes the comments, because a command in a comment does not run.
+  const code = lines(script).filter((line) => !line.trimStart().startsWith('#')).join('\n')
+  const joined = code.replaceAll('\\\n', ' ')
+  // Reads curl only as a command, so that a message of curl or a path that ends with curl is not a call.
+  for (const [command] of joined.matchAll(/(?<=^|[\s;&|(`])curl\s[^\n|;&)]*/gm)) {
+    const flags = command.split(/\s+/).filter((token) => token.startsWith('-')).join(' ')
+    if (!/(^|\s)(-[a-zA-Z]*[fw][a-zA-Z]*|--fail|--write-out)\b/.test(flags)) {
+      fail(name, `${label} calls curl without --fail or --write-out, so curl can save an HTTP error page as the download`)
     }
-    if (code.includes('curl') && joined.includes(' -O ') && !script.includes('sha256sum --check')) {
-      fail(name, `${label} downloads a file, but does not verify its SHA256 checksum`)
-    }
+  }
+  if (code.includes('curl') && joined.includes(' -O ') && !script.includes('sha256sum --check')) {
+    fail(name, `${label} downloads a file, but does not verify its SHA256 checksum`)
+  }
+}
+
+// Checks the script files, because the actions run them and checkRunScripts reads only the run blocks.
+function checkScriptFiles(files) {
+  for (const name of [...files.keys()].filter((file) => file.endsWith('.sh')).sort()) {
+    checkShellCode(name, 'script', read(join(ROOT, name)))
   }
 }
 
@@ -475,6 +488,7 @@ function main() {
   }
   shellcheckActions()
   shellcheckScripts(files)
+  checkScriptFiles(files)
   checkActionVersions()
   checkReadme()
   checkCoverage()

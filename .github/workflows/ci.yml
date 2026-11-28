@@ -109,90 +109,95 @@ jobs:
           [[ "$(kubectl version --client)" == *"v1.36.4"* ]]
 
   # Tests that a setup action stops the job when it cannot verify a download.
+  # Runs the scripts of the actions through test/expect_failure.sh, so that a passing job shows no failed step and no error annotation.
+  # Gives each script a GITHUB_PATH of its own, so that a refused tool never reaches the PATH of the next steps.
   test-setup-fails-closed:
     name: "Test / Setup actions fail on a missing release or a wrong checksum"
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    env:
+      WRONG_SHA256: "0000000000000000000000000000000000000000000000000000000000000000"
     steps:
       - name: Clone repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           persist-credentials: false
-      - name: Install a terraform release that does not exist
-        id: terraform-missing-release
-        continue-on-error: true
-        uses: ./actions/terraform/setup
-        with:
-          terraform-version: 0.0.0
-      - name: Install a Trivy release that does not exist
-        id: trivy-missing-release
-        continue-on-error: true
-        uses: ./actions/trivy/scan
-        with:
-          trivy-version: 0.0.0
-          scan-type: config
-          target: test/fixtures/terraform
-      - name: Install a Cosign release that does not exist
-        id: cosign-missing-release
-        continue-on-error: true
-        uses: ./actions/cosign/sign
-        with:
-          cosign-version: v0.0.0
-          image-name: busybox
-          image-path: docker.io/library
-          image-tag: "1.37"
-          readonly: "true"
-      - name: Install a Task release that does not exist
-        id: task-missing-release
-        continue-on-error: true
-        uses: ./actions/task/setup
-        with:
-          task-version: v0.0.0
-      - name: Install kube-linter with a checksum that does not match
-        id: kube-linter-wrong-checksum
-        continue-on-error: true
-        uses: ./actions/kube-linter/setup
-        with:
-          kube-linter-sha256: "0000000000000000000000000000000000000000000000000000000000000000"
-      - name: Install Opengrep with a checksum that does not match
-        id: opengrep-wrong-checksum
-        continue-on-error: true
-        uses: ./actions/opengrep/setup
-        with:
-          opengrep-sha256: "0000000000000000000000000000000000000000000000000000000000000000"
-      - name: Install chart-releaser with a checksum that does not match
-        id: chart-releaser-wrong-checksum
-        continue-on-error: true
-        uses: ./actions/chart-releaser/setup
-        with:
-          chart-releaser-sha256: "0000000000000000000000000000000000000000000000000000000000000000"
-      - name: Install helm-repo-html with a checksum that does not match
-        id: helm-repo-html-wrong-checksum
-        continue-on-error: true
-        uses: ./actions/helm-repo-html/setup
-        with:
-          helm-repo-html-sha256: "0000000000000000000000000000000000000000000000000000000000000000"
-      - name: Install a kind release that does not exist
-        id: kind-missing-release
-        continue-on-error: true
-        uses: ./actions/kind/setup
-        with:
-          kind-version: v0.0.0
-      - name: Start MongoDB with a mongosh archive whose checksum does not match
-        id: mongodb-wrong-checksum
-        continue-on-error: true
-        uses: ./actions/mongodb/start
-        with:
-          mongosh-sha256: "0000000000000000000000000000000000000000000000000000000000000000"
-      - name: Verify every step failed
-        env:
-          STEPS: ${{ toJSON(steps) }}
+      - name: Verify each action refuses a release that does not exist, with the expected message
         run: |
-          passed=$(jq -r 'to_entries[] | select(.value.outcome != "failure") | .key' <<< "$STEPS")
-          if [ -n "$passed" ]; then
-            echo "Steps that did not fail: $passed" >&2
-            exit 1
-          fi
+          refuse() {
+            local script="$1"
+            shift
+            env GITHUB_PATH="$(mktemp)" "$@" test/expect_failure.sh "curl: (22) The requested URL returned error: 404" "actions/${script}"
+          }
+          refuse terraform/setup/install_terraform.sh INPUT_TERRAFORM_VERSION=0.0.0
+          refuse trivy/setup/install_trivy.sh INPUT_TRIVY_VERSION=0.0.0
+          refuse cosign/sign/install_cosign.sh INPUT_COSIGN_VERSION=v0.0.0
+          refuse task/setup/install_task.sh INPUT_TASK_VERSION=v0.0.0
+          refuse kind/setup/install_kind.sh INPUT_KIND_VERSION=v0.0.0 INPUT_KUBECTL_VERSION=v0.0.0
+      # Writes for each case the files that the fake curl serves, named as the last part of their URL, for an X64 runner.
+      - name: Write downloads whose checksum does not match
+        run: |
+          serve() {
+            mkdir -p "${RUNNER_TEMP}/downloads/$1"
+            printf '%s\n' "${3:-content of $2}" > "${RUNNER_TEMP}/downloads/$1/$2"
+          }
+          checksum() {
+            (cd "${RUNNER_TEMP}/downloads/$1" && sha256sum "$2" > "$3")
+          }
+          serve terraform terraform_1.0.0_linux_amd64.zip
+          serve terraform terraform_1.0.0_SHA256SUMS "${WRONG_SHA256}  terraform_1.0.0_linux_amd64.zip"
+          serve trivy trivy_1.0.0_Linux-64bit.tar.gz
+          serve trivy trivy_1.0.0_checksums.txt "${WRONG_SHA256}  trivy_1.0.0_Linux-64bit.tar.gz"
+          serve cosign cosign-linux-amd64
+          serve cosign cosign_checksums.txt "${WRONG_SHA256}  cosign-linux-amd64"
+          serve task task_linux_amd64.tar.gz
+          serve task task_checksums.txt "${WRONG_SHA256}  task_linux_amd64.tar.gz"
+          serve kind kind-linux-amd64
+          serve kind kind-linux-amd64.sha256sum "${WRONG_SHA256}  kind-linux-amd64"
+          serve kubectl kind-linux-amd64
+          checksum kubectl kind-linux-amd64 kind-linux-amd64.sha256sum
+          serve kubectl kubectl
+          serve kubectl kubectl.sha256 "${WRONG_SHA256}"
+          serve kube-linter kube-linter-linux.tar.gz
+          serve opengrep opengrep_linux_x86
+          serve chart-releaser chart-releaser_1.0.0_linux_amd64.tar.gz
+          serve helm-repo-html helm-repo-html_Linux_x86_64.tar.gz
+          serve mongodb mongodb-linux-x86_64-ubuntu2404-1.0.0.tgz
+          serve mongodb mongodb-linux-x86_64-ubuntu2404-1.0.0.tgz.sha256 "${WRONG_SHA256}  mongodb-linux-x86_64-ubuntu2404-1.0.0.tgz"
+          serve mongodb mongosh-1.0.0-linux-x64.tgz
+          serve mongosh mongodb-linux-x86_64-ubuntu2404-1.0.0.tgz
+          checksum mongosh mongodb-linux-x86_64-ubuntu2404-1.0.0.tgz mongodb-linux-x86_64-ubuntu2404-1.0.0.tgz.sha256
+          serve mongosh mongosh-1.0.0-linux-x64.tgz
+      - name: Verify each action refuses a download whose checksum does not match, with the expected message
+        env:
+          RUNNER_ARCH: X64
+        run: |
+          fake_bin="$(mktemp -d)"
+          ln -s "${GITHUB_WORKSPACE}/test/fake_curl.sh" "${fake_bin}/curl"
+          refuse() {
+            local case="$1" file="$2" script="$3"
+            shift 3
+            env PATH="${fake_bin}:${PATH}" FAKE_CURL_FILES="${RUNNER_TEMP}/downloads/${case}" GITHUB_PATH="$(mktemp)" "$@" \
+              test/expect_failure.sh "::error::Checksum verification failed for ${file}" "actions/${script}"
+          }
+          refuse terraform terraform_1.0.0_linux_amd64.zip terraform/setup/install_terraform.sh INPUT_TERRAFORM_VERSION=1.0.0
+          refuse trivy trivy_1.0.0_Linux-64bit.tar.gz trivy/setup/install_trivy.sh INPUT_TRIVY_VERSION=1.0.0
+          refuse cosign cosign-linux-amd64 cosign/sign/install_cosign.sh INPUT_COSIGN_VERSION=v1.0.0
+          refuse task task_linux_amd64.tar.gz task/setup/install_task.sh INPUT_TASK_VERSION=v1.0.0
+          refuse kind kind-linux-amd64 kind/setup/install_kind.sh INPUT_KIND_VERSION=v1.0.0 INPUT_KUBECTL_VERSION=v1.0.0
+          refuse kubectl kubectl kind/setup/install_kind.sh INPUT_KIND_VERSION=v1.0.0 INPUT_KUBECTL_VERSION=v1.0.0
+          refuse kube-linter kube-linter-linux.tar.gz kube-linter/setup/install_kube_linter.sh \
+            INPUT_KUBE_LINTER_VERSION=v1.0.0 INPUT_KUBE_LINTER_SHA256="$WRONG_SHA256" INPUT_KUBE_LINTER_SHA256_ARM64="$WRONG_SHA256"
+          refuse opengrep opengrep_linux_x86 opengrep/setup/install_opengrep.sh \
+            INPUT_OPENGREP_VERSION=v1.0.0 INPUT_OPENGREP_SHA256="$WRONG_SHA256" INPUT_OPENGREP_SHA256_ARM64="$WRONG_SHA256"
+          refuse chart-releaser chart-releaser_1.0.0_linux_amd64.tar.gz chart-releaser/setup/install_chart_releaser.sh \
+            INPUT_CHART_RELEASER_VERSION=v1.0.0 INPUT_CHART_RELEASER_SHA256="$WRONG_SHA256" INPUT_CHART_RELEASER_SHA256_ARM64="$WRONG_SHA256"
+          refuse helm-repo-html helm-repo-html_Linux_x86_64.tar.gz helm-repo-html/setup/install_helm_repo_html.sh \
+            INPUT_HELM_REPO_HTML_VERSION=v1.0.0 INPUT_HELM_REPO_HTML_SHA256="$WRONG_SHA256" INPUT_HELM_REPO_HTML_SHA256_ARM64="$WRONG_SHA256"
+          mongodb_inputs=(INPUT_MONGODB_VERSION=1.0.0 INPUT_MONGOSH_VERSION=1.0.0 INPUT_MONGOSH_SHA256="$WRONG_SHA256"
+            INPUT_MONGOSH_SHA256_ARM64="$WRONG_SHA256" INPUT_PORT=27017 INPUT_REPLICA_SET=)
+          refuse mongodb mongodb-linux-x86_64-ubuntu2404-1.0.0.tgz mongodb/start/start_mongodb.sh "${mongodb_inputs[@]}"
+          refuse mongosh mongosh-1.0.0-linux-x64.tgz mongodb/start/start_mongodb.sh "${mongodb_inputs[@]}"
 
   test-helm-setup:
     name: "Test / Helm setup action"
@@ -883,6 +888,40 @@ jobs:
         run: |
           [ "$(bundle --version)" = 4.1.1 ]
           bundle exec puppet --version
+      # Gives a PATH with only bash and a sudo that fails, as on a runner without Ruby and without root access.
+      # Expects libffi-dev only when the runner has no ffi.h, because a PATH does not hide the headers.
+      - name: Verify the action refuses to install Ruby without sudo, with the expected message
+        run: |
+          no_ruby="$(mktemp -d)"
+          ln -s "$(command -v bash)" "${no_ruby}/bash"
+          printf '#!/bin/sh\nexit 1\n' > "${no_ruby}/sudo"
+          chmod +x "${no_ruby}/sudo"
+          missing="ruby make g++"
+          if ! compgen -G '/usr/include/ffi.h' > /dev/null && ! compgen -G '/usr/include/*/ffi.h' > /dev/null; then
+            missing="ruby libffi-dev make g++"
+          fi
+          test/expect_failure.sh \
+            "::error::Missing packages ${missing}, and sudo is not available to install them: use a runner or an image that has Ruby" \
+            env PATH="$no_ruby" actions/bundler/setup/install_ruby.sh
+      # Serves the gem and the answer of the rubygems.org API through the fake curl, named as the last part of their URL.
+      - name: Verify the action refuses a Bundler gem without the checksum of rubygems.org, with the expected message
+        env:
+          INPUT_BUNDLER_VERSION: "4.1.1"
+        run: |
+          fake_bin="$(mktemp -d)"
+          ln -s "${GITHUB_WORKSPACE}/test/fake_curl.sh" "${fake_bin}/curl"
+          for case in no-checksum wrong-checksum; do
+            mkdir -p "${RUNNER_TEMP}/downloads/${case}"
+            echo "content of the gem" > "${RUNNER_TEMP}/downloads/${case}/bundler-4.1.1.gem"
+          done
+          echo '{}' > "${RUNNER_TEMP}/downloads/no-checksum/4.1.1.json"
+          echo '{"sha":"0000000000000000000000000000000000000000000000000000000000000000"}' > "${RUNNER_TEMP}/downloads/wrong-checksum/4.1.1.json"
+          refuse() {
+            env PATH="${fake_bin}:${PATH}" FAKE_CURL_FILES="${RUNNER_TEMP}/downloads/$1" GITHUB_PATH="$(mktemp)" \
+              test/expect_failure.sh "$2" actions/bundler/setup/install_bundler.sh
+          }
+          refuse no-checksum "::error::rubygems.org gives no checksum for Bundler 4.1.1"
+          refuse wrong-checksum "::error::Checksum verification failed for bundler-4.1.1.gem"
       - name: Write lock files that the action must refuse
         run: |
           for case in missing tampered unchecked other-bundler; do

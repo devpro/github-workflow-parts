@@ -13,35 +13,9 @@ inputs:
 runs:
   using: "composite"
   steps:
-    # Repeats the install of the Trivy scan action, because a composite action cannot call it from the workspace of the caller.
     - name: Install Trivy
       shell: bash
       env:
-        TRIVY_VERSION: ${{ inputs.trivy-version }}
-        TRIVY_TARBALL: trivy_${{ inputs.trivy-version }}_Linux-${{ runner.arch == 'ARM64' && 'ARM64' || '64bit' }}.tar.gz
-        TRIVY_CHECKSUMS: trivy_${{ inputs.trivy-version }}_checksums.txt
+        INPUT_TRIVY_VERSION: ${{ inputs.trivy-version }}
       run: |
-        # Downloads to a new directory, because the repository can contain a file or a directory with the name of the binary.
-        cd "$(mktemp -d)"
-        BASE_URL="https://github.com/aquasecurity/trivy/releases/download/v${TRIVY_VERSION}"
-
-        echo "Downloading Trivy binary and checksums..."
-        curl -fsSL -O "${BASE_URL}/${TRIVY_TARBALL}"
-        curl -fsSL -O "${BASE_URL}/${TRIVY_CHECKSUMS}"
-
-        echo "Verifying checksum..."
-        if grep " ${TRIVY_TARBALL}$" "${TRIVY_CHECKSUMS}" | sha256sum --check --status; then
-          echo "Verification successful!"
-          tar -xzf "${TRIVY_TARBALL}" trivy
-          chmod +x trivy
-          # Installs in a directory that the job owns, so that a hosted runner or a container needs no root access and no sudo.
-          mkdir -p "${RUNNER_TEMP}/bin"
-          mv trivy "${RUNNER_TEMP}/bin/trivy"
-          echo "${RUNNER_TEMP}/bin" >> "$GITHUB_PATH"
-          export PATH="${RUNNER_TEMP}/bin:$PATH"
-          rm -f "${TRIVY_TARBALL}" "${TRIVY_CHECKSUMS}"
-          trivy version
-        else
-          echo "ERROR: Checksum verification failed!" >&2
-          exit 1
-        fi
+        "${GITHUB_ACTION_PATH}/install_trivy.sh"

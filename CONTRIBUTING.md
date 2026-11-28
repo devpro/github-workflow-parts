@@ -29,6 +29,8 @@ A part no CI job can exercise is listed in `UNTESTED_PARTS` of that file, with t
 A step of an action that must fail in a test runs a script next to its `action.yml`, called with `"${GITHUB_ACTION_PATH}/<script>.sh"`.
 The test runs that script with `test/expect_failure.sh`, which passes only when the script fails with the expected line in its output.
 The test does not call the action with `continue-on-error`, because GitHub then shows a failed step and an error annotation in a passing job.
+A test of a download that must fail puts `test/fake_curl.sh` first on the `PATH` as `curl`, and gives the files that it serves in `FAKE_CURL_FILES`.
+A script reads the architecture from `RUNNER_ARCH`, so that a test passes only the inputs of the action.
 
 ## Check for updates
 

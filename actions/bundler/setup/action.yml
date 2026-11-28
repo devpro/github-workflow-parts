@@ -29,54 +29,14 @@ runs:
     - name: Install Ruby
       shell: bash
       run: |
-        missing=()
-        command -v ruby > /dev/null || missing+=(ruby)
-        # Checks the headers and libffi, because gems with native extensions compile against them, fiddle for example.
-        if command -v ruby > /dev/null && ! ruby -rmkmf -e '' > /dev/null 2>&1; then
-          missing+=(ruby-dev)
-        fi
-        if ! compgen -G '/usr/include/ffi.h' > /dev/null && ! compgen -G '/usr/include/*/ffi.h' > /dev/null; then
-          missing+=(libffi-dev)
-        fi
-        command -v make > /dev/null || missing+=(make)
-        command -v g++ > /dev/null || missing+=(g++)
-        if [ ${#missing[@]} -eq 0 ]; then
-          ruby --version
-          exit 0
-        fi
-        # Uses sudo only when a package is missing, because a job must not need root access when the runner has Ruby.
-        if ! sudo -n true 2> /dev/null; then
-          echo "::error::Missing packages ${missing[*]}, and sudo is not available to install them: use a runner or an image that has Ruby"
-          exit 1
-        fi
-        echo "Installing ${missing[*]} from the packages of the runner OS..."
-        sudo apt-get update -qq
-        sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends ruby ruby-dev libffi-dev make g++
-        ruby --version
+        "${GITHUB_ACTION_PATH}/install_ruby.sh"
     - name: Install Bundler
       shell: bash
       env:
         # Uses another name than BUNDLER_VERSION, because Bundler reads that variable to choose its version.
         INPUT_BUNDLER_VERSION: ${{ inputs.bundler-version }}
       run: |
-        # Downloads to a new directory, because the repository can contain a file with the name of the gem.
-        cd "$(mktemp -d)"
-        gem_file="bundler-${INPUT_BUNDLER_VERSION}.gem"
-        curl -fsSL --retry 3 -o "$gem_file" "https://rubygems.org/downloads/${gem_file}"
-        expected="$(curl -fsSL --retry 3 "https://rubygems.org/api/v2/rubygems/bundler/versions/${INPUT_BUNDLER_VERSION}.json" | jq -r '.sha // empty')"
-        if [ -z "$expected" ]; then
-          echo "::error::rubygems.org gives no checksum for Bundler ${INPUT_BUNDLER_VERSION}"
-          exit 1
-        fi
-        if ! echo "${expected}  ${gem_file}" | sha256sum --check --status; then
-          echo "ERROR: Checksum verification failed!" >&2
-          exit 1
-        fi
-        # Installs in the home of the user, so that the job needs no root access.
-        gem install --user-install --local --no-document "$gem_file"
-        bin_dir="$(ruby -e 'print Gem.user_dir')/bin"
-        echo "$bin_dir" >> "$GITHUB_PATH"
-        "${bin_dir}/bundle" --version
+        "${GITHUB_ACTION_PATH}/install_bundler.sh"
     - name: Install the gems
       shell: bash
       working-directory: ${{ inputs.working-directory }}

@@ -36,33 +36,11 @@ runs:
   using: "composite"
   steps:
     - name: Install Cosign
-      run: |
-        # Downloads to a new directory, because the repository can contain a file or a directory with the name of the binary.
-        cd "$(mktemp -d)"
-        echo "Downloading Cosign binary and checksums..."
-        curl -fsSL -O "https://github.com/sigstore/cosign/releases/download/${COSIGN_VERSION}/${COSIGN_BINARY}"
-        curl -fsSL -O "https://github.com/sigstore/cosign/releases/download/${COSIGN_VERSION}/${COSIGN_CHECKSUM_FILE}"
-
-        echo "Verifying checksum..."
-        if grep " ${COSIGN_BINARY}$" "${COSIGN_CHECKSUM_FILE}" | sha256sum --check --status; then
-          echo "Verification successful!"
-          rm "$COSIGN_CHECKSUM_FILE"
-          chmod +x "$COSIGN_BINARY"
-          # Installs in a directory that the job owns, so that a hosted runner or a container needs no root access and no sudo.
-          mkdir -p "${RUNNER_TEMP}/bin"
-          mv "$COSIGN_BINARY" "${RUNNER_TEMP}/bin/cosign"
-          echo "${RUNNER_TEMP}/bin" >> "$GITHUB_PATH"
-          export PATH="${RUNNER_TEMP}/bin:$PATH"
-          cosign version
-        else
-          echo "ERROR: Checksum verification failed!" >&2
-          exit 1
-        fi
       shell: bash
       env:
-        COSIGN_BINARY: cosign-linux-${{ runner.arch == 'ARM64' && 'arm64' || 'amd64' }}
-        COSIGN_CHECKSUM_FILE: cosign_checksums.txt
-        COSIGN_VERSION: ${{ inputs.cosign-version }}
+        INPUT_COSIGN_VERSION: ${{ inputs.cosign-version }}
+      run: |
+        "${GITHUB_ACTION_PATH}/install_cosign.sh"
     - name: Get image digest
       id: digest
       run: |
