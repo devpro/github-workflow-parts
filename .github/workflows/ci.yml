@@ -864,7 +864,8 @@ jobs:
     with:
       working-directory: test/fixtures/terraform
 
-  # Runs the refused lock files first, so that each one installs into an empty folder and Bundler downloads the gem with the wrong checksum.
+  # Runs the scripts of the actions for the cases that must fail, through test/expect_failure.sh,
+  # so that a passing job shows no failed step and no error annotation, and a failure for another reason fails the job.
   test-bundler-setup:
     name: "Test / Bundler setup action"
     runs-on: ubuntu-latest
@@ -874,49 +875,45 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           persist-credentials: false
-      - name: Write lock files that the action must refuse
-        run: |
-          for case in tampered unchecked other-bundler; do
-            mkdir -p "${RUNNER_TEMP}/${case}"
-            cp test/fixtures/puppet/Gemfile test/fixtures/puppet/Gemfile.lock "${RUNNER_TEMP}/${case}/"
-          done
-          sed -i -E '0,/^  addressable .* sha256=/s/(^  addressable .* sha256=)[0-9a-f]{4}/\10000/' "${RUNNER_TEMP}/tampered/Gemfile.lock"
-          grep -q '^  addressable .* sha256=0000' "${RUNNER_TEMP}/tampered/Gemfile.lock"
-          sed -i -E '/^  addressable .* sha256=/d' "${RUNNER_TEMP}/unchecked/Gemfile.lock"
-          sed -i -E '/^BUNDLED WITH$/{n;s/.*/  4.0.25/}' "${RUNNER_TEMP}/other-bundler/Gemfile.lock"
-      - name: Install from a lock file with a wrong checksum, failing on it
-        id: tampered
-        continue-on-error: true
-        uses: ./actions/bundler/setup
-        with:
-          working-directory: ${{ runner.temp }}/tampered
-      - name: Install from a lock file with a gem without checksum, failing on it
-        id: unchecked
-        continue-on-error: true
-        uses: ./actions/bundler/setup
-        with:
-          working-directory: ${{ runner.temp }}/unchecked
-      - name: Install from a lock file of another Bundler version, failing on it
-        id: other-bundler
-        continue-on-error: true
-        uses: ./actions/bundler/setup
-        with:
-          working-directory: ${{ runner.temp }}/other-bundler
       - name: Install the gems of the Puppet fixtures
         uses: ./actions/bundler/setup
         with:
           working-directory: test/fixtures/puppet
-      - name: Verify the refused lock files failed and the gems are installed
-        env:
-          TAMPERED: ${{ steps.tampered.outcome }}
-          UNCHECKED: ${{ steps.unchecked.outcome }}
-          OTHER_BUNDLER: ${{ steps.other-bundler.outcome }}
+      - name: Verify Bundler and the gems are installed
         run: |
-          [ "$TAMPERED" = failure ]
-          [ "$UNCHECKED" = failure ]
-          [ "$OTHER_BUNDLER" = failure ]
           [ "$(bundle --version)" = 4.1.1 ]
           bundle exec puppet --version
+      - name: Write lock files that the action must refuse
+        run: |
+          for case in missing tampered unchecked other-bundler; do
+            mkdir -p "${RUNNER_TEMP}/${case}"
+            cp test/fixtures/puppet/Gemfile test/fixtures/puppet/Gemfile.lock "${RUNNER_TEMP}/${case}/"
+          done
+          rm "${RUNNER_TEMP}/missing/Gemfile.lock"
+          sed -i -E '0,/^  addressable .* sha256=/s/(^  addressable .* sha256=)[0-9a-f]{4}/\10000/' "${RUNNER_TEMP}/tampered/Gemfile.lock"
+          grep -q '^  addressable .* sha256=0000' "${RUNNER_TEMP}/tampered/Gemfile.lock"
+          sed -i -E '/^  addressable .* sha256=/d' "${RUNNER_TEMP}/unchecked/Gemfile.lock"
+          sed -i -E '/^BUNDLED WITH$/{n;s/.*/  4.0.25/}' "${RUNNER_TEMP}/other-bundler/Gemfile.lock"
+      # Gives each case an empty bundle folder, so that Bundler resolves the gems again,
+      # and another GITHUB_ENV, so that a refused lock file does not change the environment of the next steps.
+      - name: Verify the action refuses each lock file, with the expected message
+        env:
+          INPUT_BUNDLER_VERSION: "4.1.1"
+          INPUT_GEMFILE: Gemfile
+        run: |
+          refuse() {
+            (
+              cd "${RUNNER_TEMP}/$1"
+              export RUNNER_TEMP GITHUB_ENV
+              RUNNER_TEMP="$(mktemp -d)"
+              GITHUB_ENV="$(mktemp)"
+              "${GITHUB_WORKSPACE}/test/expect_failure.sh" "$2" "${GITHUB_WORKSPACE}/actions/bundler/setup/install_gems.sh"
+            )
+          }
+          refuse missing "::error::Gemfile.lock is missing: commit the lock file, so that each run installs the same gems"
+          refuse tampered "Bundler found mismatched checksums. This is a potential security risk."
+          refuse unchecked "::error::Gemfile.lock has no checksum for addressable (2.10.0): run 'bundle lock --add-checksums'"
+          refuse other-bundler "::error::Gemfile.lock is bundled with Bundler '4.0.25', not 4.1.1: run 'bundle _4.1.1_ update --bundler'"
 
   test-puppet-check-apply:
     name: "Test / Puppet check and apply actions"
@@ -935,30 +932,36 @@ jobs:
         uses: ./actions/puppet/check
         with:
           working-directory: test/fixtures/puppet/module
-      - name: Check a module that puppet-lint rejects, failing on it
-        id: unlinted
-        continue-on-error: true
-        uses: ./actions/puppet/check
-        with:
-          working-directory: test/fixtures/puppet/unlinted
+      - name: Verify the check refuses a module that puppet-lint rejects, with the expected message
+        working-directory: test/fixtures/puppet/unlinted
+        run: |
+          "${GITHUB_WORKSPACE}/test/expect_failure.sh" "::error::The Puppet checks failed: lint" \
+            "${GITHUB_WORKSPACE}/actions/puppet/check/check_module.sh"
       - name: Apply the examples of the module
         uses: ./actions/puppet/apply
         with:
           working-directory: test/fixtures/puppet/module
-      - name: Apply an example that changes the system at each run, failing on it
-        id: not-idempotent
-        continue-on-error: true
-        uses: ./actions/puppet/apply
-        with:
-          working-directory: test/fixtures/puppet/not-idempotent
-      - name: Verify both failed and the example wrote its file
-        env:
-          UNLINTED: ${{ steps.unlinted.outcome }}
-          NOT_IDEMPOTENT: ${{ steps.not-idempotent.outcome }}
+      - name: Verify the example wrote its file
+        run: '[ "$(cat /tmp/puppet-fixture.txt)" = "managed by Puppet" ]'
+      # Writes to a folder that does not exist, so that the first run fails also for root.
+      - name: Write an example that fails at the first run
         run: |
-          [ "$UNLINTED" = failure ]
-          [ "$NOT_IDEMPOTENT" = failure ]
-          [ "$(cat /tmp/puppet-fixture.txt)" = "managed by Puppet" ]
+          mkdir -p "${RUNNER_TEMP}/failing"
+          echo "file { '/nonexistent/puppet-fixture.txt': ensure => file }" > "${RUNNER_TEMP}/failing/init.pp"
+      - name: Verify the apply refuses each failing example, with the expected message
+        run: |
+          refuse() {
+            (
+              cd "$1"
+              export INPUT_EXAMPLES="$2"
+              "${GITHUB_WORKSPACE}/test/expect_failure.sh" "$3" "${GITHUB_WORKSPACE}/actions/puppet/apply/apply_examples.sh"
+            )
+          }
+          refuse test/fixtures/puppet/not-idempotent examples \
+            "::error file=examples/init.pp::The second run is not idempotent, with the exit code 2"
+          refuse test/fixtures/puppet/module "${RUNNER_TEMP}/failing" \
+            "::error file=${RUNNER_TEMP}/failing/init.pp::The first run failed with the exit code 4"
+          refuse test/fixtures/puppet/unlinted examples "::error::No manifest in examples"
 
   test-puppet-quality:
     name: "Test / Puppet quality reusable workflow"

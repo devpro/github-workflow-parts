@@ -269,6 +269,19 @@ function shellcheckActions() {
   }
 }
 
+// Checks the script files, because shellcheckActions reads only the scripts inline in action.yml.
+function shellcheckScripts(files) {
+  const scripts = [...files.keys()].filter((name) => name.endsWith('.sh')).sort()
+  if (scripts.length === 0) return
+  const result = spawnSync('shellcheck', ['--format=gcc', ...scripts], { cwd: ROOT, encoding: 'utf8' })
+  if (result.error) {
+    fail('shellcheck', result.error.message)
+    return
+  }
+  for (const line of result.stdout.split('\n').filter(Boolean)) fail('shellcheck', line)
+  if (![0, 1].includes(result.status)) fail('shellcheck', result.stderr.trim())
+}
+
 // Converts a local reference to the path of the action or workflow in this repository.
 function localTarget(uses) {
   for (const prefix of ['./workflow-parts/', './']) {
@@ -445,7 +458,8 @@ function checkIstarci() {
 }
 
 function main() {
-  checkTextHygiene(trackedFiles())
+  const files = trackedFiles()
+  checkTextHygiene(files)
   for (const action of actionPaths()) {
     checkAction(action)
     const document = load(join(action, 'action.yml'))
@@ -460,6 +474,7 @@ function main() {
     checkTimeouts(path, document)
   }
   shellcheckActions()
+  shellcheckScripts(files)
   checkActionVersions()
   checkReadme()
   checkCoverage()

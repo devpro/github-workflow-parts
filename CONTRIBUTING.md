@@ -20,9 +20,15 @@ The actions of the catalog are called as `./workflow-parts/actions/...`, from th
 
 ## Run the static checks
 
-`test/run_static_checks.sh` runs actionlint, shellcheck on the scripts of the composite actions, and the conventions of `test/check_workflow_parts.mjs`.
+`test/run_static_checks.sh` runs actionlint, shellcheck on the scripts of the composite actions and on the `.sh` files, and the conventions of `test/check_workflow_parts.mjs`.
 It needs Node.js and npm, and installs the packages of `test/package-lock.json`.
 A part no CI job can exercise is listed in `UNTESTED_PARTS` of that file, with the reason.
+
+## Test a failure case
+
+A step of an action that must fail in a test runs a script next to its `action.yml`, called with `"${GITHUB_ACTION_PATH}/<script>.sh"`.
+The test runs that script with `test/expect_failure.sh`, which passes only when the script fails with the expected line in its output.
+The test does not call the action with `continue-on-error`, because GitHub then shows a failed step and an error annotation in a passing job.
 
 ## Check for updates
 
