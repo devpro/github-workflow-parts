@@ -55,7 +55,7 @@ jobs:
     runs-on: ${{ inputs.operating-system }}
     timeout-minutes: ${{ inputs.timeout-minutes }}
     steps:
-      # Clones the module next to the workflow parts, not around them, because the checks of a module read every file of its folder.
+      # clones the module next to the workflow parts, because the checks of a module read every file of its folder
       - name: Clone repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
