@@ -271,7 +271,7 @@ function shellcheckActions() {
 
 // Converts a local reference to the path of the action or workflow in this repository.
 function localTarget(uses) {
-  for (const prefix of ['./workflow-parts/', './.workflow-parts/', './']) {
+  for (const prefix of ['./workflow-parts/', './']) {
     if (uses.startsWith(prefix)) return uses.slice(prefix.length).replace(/\/+$/, '')
   }
   return null

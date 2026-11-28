@@ -55,9 +55,11 @@ jobs:
     runs-on: ${{ inputs.operating-system }}
     timeout-minutes: ${{ inputs.timeout-minutes }}
     steps:
+      # Clones the module next to the workflow parts, not around them, because the checks of a module read every file of its folder.
       - name: Clone repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
+          path: source
           persist-credentials: false
       - name: Checkout workflow parts
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
@@ -65,31 +67,28 @@ jobs:
           repository: devpro/github-workflow-parts
           # Uses the current commit when this repository is the caller, so that the CI tests the actions of that commit.
           ref: ${{ github.repository == 'devpro/github-workflow-parts' && github.sha || inputs.workflow-parts-version }}
-          # Uses a hidden folder, because puppet-lint, puppet-syntax and RuboCop check every file of the folder of a module but a hidden one.
-          path: .workflow-parts
+          path: workflow-parts
           persist-credentials: false
-      - name: Exclude workflow parts from git
-        run: echo "/.workflow-parts/" >> .git/info/exclude
       - name: Setup Bundler and install the gems
         id: gems
-        uses: ./.workflow-parts/actions/bundler/setup
+        uses: ./workflow-parts/actions/bundler/setup
         with:
-          working-directory: ${{ inputs.working-directory }}
+          working-directory: source/${{ inputs.working-directory }}
           gemfile: ${{ inputs.gemfile }}
       - name: Check the module
-        uses: ./.workflow-parts/actions/puppet/check
+        uses: ./workflow-parts/actions/puppet/check
         with:
-          working-directory: ${{ inputs.working-directory }}
+          working-directory: source/${{ inputs.working-directory }}
       # Runs also when a check fails, so that one run reports all problems.
       - name: Apply the examples
         if: ${{ !cancelled() && steps.gems.outcome == 'success' && inputs.acceptance-enabled }}
-        uses: ./.workflow-parts/actions/puppet/apply
+        uses: ./workflow-parts/actions/puppet/apply
         with:
-          working-directory: ${{ inputs.working-directory }}
+          working-directory: source/${{ inputs.working-directory }}
       # Scans the installed gems, because the checks and the acceptance test run their code on the runner.
       - name: Scan the gems with Trivy
         if: ${{ !cancelled() && steps.gems.outcome == 'success' }}
-        uses: ./.workflow-parts/actions/trivy/scan
+        uses: ./workflow-parts/actions/trivy/scan
         with:
           scan-type: rootfs
           target: ${{ runner.temp }}/bundle
