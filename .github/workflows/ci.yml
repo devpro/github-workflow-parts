@@ -869,6 +869,21 @@ jobs:
     with:
       working-directory: test/fixtures/terraform
 
+  # Runs only when SONAR_HOST_URL gives a Sonar server, for example the local SonarQube of IstarCI.
+  test-terraform-quality-sonar:
+    name: "Test / Terraform quality reusable workflow with Sonar"
+    if: vars.SONAR_HOST_URL != ''
+    uses: ./.github/workflows/reusable-terraform-quality.yml
+    with:
+      working-directory: test/fixtures/terraform
+      sonar-enabled: true
+      sonar-host-url: ${{ vars.SONAR_HOST_URL }}
+      sonar-organization: ${{ vars.SONAR_ORGANIZATION }}
+      sonar-project-key: github-workflow-parts-terraform-fixture
+      sonar-project-name: github-workflow-parts / terraform
+    secrets:
+      sonar-token: ${{ secrets.SONAR_TOKEN }}
+
   # Runs the scripts of the actions for the cases that must fail, through test/expect_failure.sh,
   # so that a passing job shows no failed step and no error annotation, and a failure for another reason fails the job.
   test-bundler-setup:
@@ -1009,6 +1024,22 @@ jobs:
       working-directory: test/fixtures/puppet/module
       gemfile: ../Gemfile
       acceptance-enabled: true
+
+  # Runs only when SONAR_HOST_URL gives a Sonar server, for example the local SonarQube of IstarCI.
+  test-puppet-quality-sonar:
+    name: "Test / Puppet quality reusable workflow with Sonar"
+    if: vars.SONAR_HOST_URL != ''
+    uses: ./.github/workflows/reusable-puppet-quality.yml
+    with:
+      working-directory: test/fixtures/puppet/module
+      gemfile: ../Gemfile
+      sonar-enabled: true
+      sonar-host-url: ${{ vars.SONAR_HOST_URL }}
+      sonar-organization: ${{ vars.SONAR_ORGANIZATION }}
+      sonar-project-key: github-workflow-parts-puppet-fixture
+      sonar-project-name: github-workflow-parts / puppet
+    secrets:
+      sonar-token: ${{ secrets.SONAR_TOKEN }}
 
   test-dotnet-quality:
     name: "Test / .NET quality reusable workflow"

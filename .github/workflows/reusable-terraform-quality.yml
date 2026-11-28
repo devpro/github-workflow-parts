@@ -30,6 +30,31 @@ on:
         type: string
         required: false
         default: "HIGH,CRITICAL"
+      sonar-enabled:
+        description: Enable the analysis with Sonar (SonarQube or SonarCloud)
+        type: boolean
+        required: false
+        default: false
+      sonar-host-url:
+        description: Sonar host URL
+        type: string
+        required: false
+        default: "https://sonarcloud.io"
+      sonar-organization:
+        description: Sonar organization
+        type: string
+        required: false
+        default: ""
+      sonar-project-key:
+        description: Sonar project key, required when the repository has no sonar-project.properties
+        type: string
+        required: false
+        default: ""
+      sonar-project-name:
+        description: Sonar project name
+        type: string
+        required: false
+        default: ""
       workflow-parts-version:
         description: >-
           GitHub workflow parts version (branch/tag/SHA).
@@ -38,6 +63,10 @@ on:
         type: string
         required: false
         default: "main"
+    secrets:
+      sonar-token:
+        description: Sonar token for login
+        required: false
 
 jobs:
   terraform-validate:
@@ -60,6 +89,13 @@ jobs:
           ref: ${{ github.repository == 'devpro/github-workflow-parts' && github.sha || inputs.workflow-parts-version }}
           path: workflow-parts
           persist-credentials: false
+      # Excludes the workflow parts from git, because Sonar skips the files that git ignores.
+      - name: Leave workflow parts out of git
+        working-directory: .
+        run: |
+          exclude="$(git rev-parse --git-path info/exclude)"
+          mkdir -p "$(dirname "$exclude")"
+          echo "/workflow-parts/" >> "$exclude"
       # Lists only tracked files, to exclude the workflow parts, the .terraform folders and the files that git ignores.
       # Treats a directory in a modules folder as a module, and all other directories as root configurations.
       - name: Find Terraform configurations
@@ -340,5 +376,16 @@ jobs:
             trivy-results.sarif
             ${{ runner.temp }}/terraform-providers-trivy.json
           retention-days: 14
+      # Runs also when a check fails, so that one run reports all problems.
+      - name: Analyze with Sonar
+        if: ${{ (success() || failure()) && inputs.sonar-enabled }}
+        uses: ./workflow-parts/actions/sonar/scan
+        with:
+          host-url: ${{ inputs.sonar-host-url }}
+          organization: ${{ inputs.sonar-organization }}
+          project-key: ${{ inputs.sonar-project-key }}
+          project-name: ${{ inputs.sonar-project-name }}
+          token: ${{ secrets.sonar-token }}
+          working-directory: ${{ inputs.working-directory }}
     env:
       TF_IN_AUTOMATION: true

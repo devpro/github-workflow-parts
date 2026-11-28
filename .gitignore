@@ -1,3 +1,4 @@
 .terraform/
 *.tfplan
 node_modules/
+spec/fixtures/modules/

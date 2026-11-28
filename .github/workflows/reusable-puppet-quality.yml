@@ -40,6 +40,31 @@ on:
         type: string
         required: false
         default: "HIGH,CRITICAL"
+      sonar-enabled:
+        description: Enable the analysis with Sonar (SonarQube or SonarCloud)
+        type: boolean
+        required: false
+        default: false
+      sonar-host-url:
+        description: Sonar host URL
+        type: string
+        required: false
+        default: "https://sonarcloud.io"
+      sonar-organization:
+        description: Sonar organization
+        type: string
+        required: false
+        default: ""
+      sonar-project-key:
+        description: Sonar project key, required when the module has no sonar-project.properties
+        type: string
+        required: false
+        default: ""
+      sonar-project-name:
+        description: Sonar project name
+        type: string
+        required: false
+        default: ""
       workflow-parts-version:
         description: >-
           GitHub workflow parts version (branch/tag/SHA).
@@ -48,6 +73,10 @@ on:
         type: string
         required: false
         default: "main"
+    secrets:
+      sonar-token:
+        description: Sonar token for login
+        required: false
 
 jobs:
   puppet-quality:
@@ -95,3 +124,15 @@ jobs:
           severity: ${{ inputs.severity }}
           ignore-unfixed: "true"
           exit-code: "1"
+      # Runs also when a check fails, so that one run reports all problems.
+      # Sonar skips the files that git ignores, such as spec/fixtures/modules and .vendor in a module.
+      - name: Analyze with Sonar
+        if: ${{ !cancelled() && steps.gems.outcome == 'success' && inputs.sonar-enabled }}
+        uses: ./workflow-parts/actions/sonar/scan
+        with:
+          host-url: ${{ inputs.sonar-host-url }}
+          organization: ${{ inputs.sonar-organization }}
+          project-key: ${{ inputs.sonar-project-key }}
+          project-name: ${{ inputs.sonar-project-name }}
+          token: ${{ secrets.sonar-token }}
+          working-directory: source/${{ inputs.working-directory }}
