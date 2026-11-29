@@ -9,6 +9,9 @@ runner:
     test-npm-publication: ghcr.io/devpro/ubuntu-node:latest
     test-go-lint-govulncheck-scan: registry.suse.com/bci/golang:1.27
     test-bundler-setup: ghcr.io/devpro/ubuntu-ruby:latest
+    # comes before test-puppet-*, because the first pattern that matches gives the image
+    test-puppet-check-apply-windows: mcr.microsoft.com/dotnet/framework/sdk:4.8.1-windowsservercore-ltsc2025
+    test-puppet-quality__puppet-quality__1: mcr.microsoft.com/dotnet/framework/sdk:4.8.1-windowsservercore-ltsc2025
     "test-puppet-*": ghcr.io/devpro/ubuntu-ruby:latest
   docker: ["test-container-scan-on-base*", "test-cosign-sign*", "test-container-build-push*"]
   sonarqube:
