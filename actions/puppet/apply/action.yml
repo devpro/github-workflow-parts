@@ -4,7 +4,7 @@ description: |
   Fails when the first run fails, or when the second run changes something, because a module must be idempotent.
   Runs as the user of the job, without root access, so that the examples must manage only what this user owns.
   Requires the gems of the module, installed by actions/bundler/setup, with openvox in the Gemfile.
-  Linux runners only (for example ubuntu-latest or a container job).
+  Linux runners (for example ubuntu-latest or a container job) and Windows runners with Ruby (for example windows-2025).
 
 inputs:
   working-directory:

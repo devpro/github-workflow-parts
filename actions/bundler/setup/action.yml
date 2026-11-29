@@ -3,9 +3,20 @@ description: |
   Installs Bundler by downloading its gem from rubygems.org and verifying its SHA256 checksum.
   Installs the gems of a Gemfile.lock, which must give the SHA256 checksum of each gem, so that Bundler verifies every download.
   Installs as the user of the job, with the Ruby of the runner or of the image, and uses sudo only to install a missing Ruby.
-  Linux runners only (for example ubuntu-latest or a container job).
+  On Windows, installs Ruby+Devkit of RubyInstaller, verified by its SHA256 checksum, unless the runner has that Ruby version.
+  Linux runners (for example ubuntu-latest or a container job) and Windows runners with Ruby (for example windows-2025).
 
 inputs:
+  ruby-version:
+    description: >-
+      Version of RubyInstaller to install on a Windows runner (check latest from https://github.com/oneclick/rubyinstaller2/releases).
+      Linux runners use the Ruby of the runner, of the image or of the OS packages.
+    required: false
+    default: "3.4.13-1"
+  ruby-sha256:
+    description: SHA256 of the Ruby+Devkit x64 installer, required when ruby-version changes
+    required: false
+    default: "d1abfa5ab9e13b0e931ecf13daf1d1f3a5f28af271bcf206abe8dac7a19a5d4b"  # 3.4.13-1
   bundler-version:
     description: >-
       Version of Bundler to install (check latest from https://rubygems.org/gems/bundler).
@@ -28,6 +39,9 @@ runs:
   steps:
     - name: Install Ruby
       shell: bash
+      env:
+        INPUT_RUBY_VERSION: ${{ inputs.ruby-version }}
+        INPUT_RUBY_SHA256: ${{ inputs.ruby-sha256 }}
       run: |
         "${GITHUB_ACTION_PATH}/install_ruby.sh"
     - name: Install Bundler

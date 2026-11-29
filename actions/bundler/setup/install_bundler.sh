@@ -9,7 +9,9 @@ set -euo pipefail
 cd "$(mktemp -d)"
 gem_file="bundler-${INPUT_BUNDLER_VERSION}.gem"
 curl -fsSL --retry 3 -o "$gem_file" "https://rubygems.org/downloads/${gem_file}"
-expected="$(curl -fsSL --retry 3 "https://rubygems.org/api/v2/rubygems/bundler/versions/${INPUT_BUNDLER_VERSION}.json" | jq -r '.sha // empty')"
+# Reads the JSON with Ruby, because some Windows runner images do not have jq.
+expected="$(curl -fsSL --retry 3 "https://rubygems.org/api/v2/rubygems/bundler/versions/${INPUT_BUNDLER_VERSION}.json" \
+  | ruby -rjson -e 'print JSON.parse(STDIN.read)["sha"].to_s')"
 if [ -z "$expected" ]; then
   echo "::error::rubygems.org gives no checksum for Bundler ${INPUT_BUNDLER_VERSION}"
   exit 1
@@ -22,4 +24,9 @@ fi
 gem install --user-install --local --no-document "$gem_file"
 bin_dir="$(ruby -e 'print Gem.user_dir')/bin"
 echo "$bin_dir" >> "$GITHUB_PATH"
-"${bin_dir}/bundle" --version
+# Converts the Windows path, because bash uses the colon of the drive as a separator in PATH.
+if [ "${RUNNER_OS:-}" = Windows ]; then
+  bin_dir="$(cygpath -u "$bin_dir")"
+fi
+export PATH="${bin_dir}:${PATH}"
+bundle --version

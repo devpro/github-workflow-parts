@@ -28,6 +28,13 @@ on:
         type: string
         required: false
         default: "ubuntu-latest"
+      windows-runner:
+        description: >-
+          Windows runner executing the checks and the examples a second time, or empty to skip Windows.
+          The Trivy scan and the Sonar analysis run only on the operating-system runner.
+        type: string
+        required: false
+        default: "windows-2025"
       acceptance-enabled:
         description: >-
           Applies each manifest of the examples folder two times on the runner, without root access,
@@ -80,10 +87,22 @@ on:
 
 jobs:
   puppet-quality:
-    name: ${{ inputs.job-name }}
-    runs-on: ${{ inputs.operating-system }}
+    name: ${{ matrix.runner == inputs.operating-system && inputs.job-name || format('{0} (Windows)', inputs.job-name) }}
+    # runs every runner to the end, so that one run reports the problems of each operating system
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: >-
+          ${{ fromJSON(inputs.windows-runner == '' && format('["{0}"]', inputs.operating-system)
+          || format('["{0}","{1}"]', inputs.operating-system, inputs.windows-runner)) }}
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: ${{ inputs.timeout-minutes }}
     steps:
+      # keeps the line endings of git, because puppet-lint and RuboCop check the files as they are on Linux
+      - name: Disable git autocrlf
+        if: ${{ runner.os == 'Windows' }}
+        shell: bash
+        run: git config --global core.autocrlf false
       # clones the module next to the workflow parts, because the checks of a module read every file of its folder
       - name: Clone repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
@@ -115,8 +134,9 @@ jobs:
         with:
           working-directory: source/${{ inputs.working-directory }}
       # Scans the installed gems, because the checks and the acceptance test run their code on the runner.
+      # Scans only on Linux, because the Trivy action runs only there.
       - name: Scan the gems with Trivy
-        if: ${{ !cancelled() && steps.gems.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.gems.outcome == 'success' && runner.os == 'Linux' }}
         uses: ./workflow-parts/actions/trivy/scan
         with:
           scan-type: rootfs
@@ -126,8 +146,9 @@ jobs:
           exit-code: "1"
       # Runs also when a check fails, so that one run reports all problems.
       # Sonar skips the files that git ignores, such as spec/fixtures/modules and .vendor in a module.
+      # Analyzes only on Linux, because the Sonar action runs only there, and one analysis covers the code.
       - name: Analyze with Sonar
-        if: ${{ !cancelled() && steps.gems.outcome == 'success' && inputs.sonar-enabled }}
+        if: ${{ !cancelled() && steps.gems.outcome == 'success' && inputs.sonar-enabled && runner.os == 'Linux' }}
         uses: ./workflow-parts/actions/sonar/scan
         with:
           host-url: ${{ inputs.sonar-host-url }}

@@ -13,6 +13,10 @@ fi
 # Puts the module and the modules of .fixtures.yml in one folder, because puppet apply finds the classes by module path.
 bundle exec rake fixtures:prep
 module_path="${PWD}/spec/fixtures/modules"
+# Gives Puppet a Windows path, because Ruby on Windows does not read the paths of the bash of Git.
+if [ "${RUNNER_OS:-}" = Windows ]; then
+  module_path="$(cygpath -m "$module_path")"
+fi
 failed=()
 for manifest in "${manifests[@]}"; do
   echo "::group::${manifest}"

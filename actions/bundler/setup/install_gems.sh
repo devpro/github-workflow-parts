@@ -5,6 +5,10 @@
 set -euo pipefail
 
 gemfile="$(realpath "$INPUT_GEMFILE")"
+# Gives Ruby a Windows path, because Ruby on Windows does not read the paths of the bash of Git.
+if [ "${RUNNER_OS:-}" = Windows ]; then
+  gemfile="$(cygpath -m "$gemfile")"
+fi
 lock="${gemfile}.lock"
 if [ ! -f "$lock" ]; then
   echo "::error::${INPUT_GEMFILE}.lock is missing: commit the lock file, so that each run installs the same gems"

@@ -45,6 +45,7 @@ declare -A SOURCES=(
   [yamllint-version]="pypi yamllint"
   [actionlint-version]="github rhysd/actionlint"
   [bundler-version]="rubygems bundler"
+  [ruby-version]="rubyinstaller"
 )
 
 # Excludes prereleases, because a default version must be stable.
@@ -84,6 +85,9 @@ latest() {
     npm) curl -fsSL "https://registry.npmjs.org/$1/latest" | jq -r .version ;;
     pypi) curl -fsSL "https://pypi.org/pypi/$1/json" | jq -r .info.version ;;
     rubygems) curl -fsSL "https://rubygems.org/api/v1/versions/$1/latest.json" | jq -r .version ;;
+    # Stays on the minor version of the pin, because a new minor version of Ruby can break the gems of a module.
+    rubyinstaller) git ls-remote --tags --refs https://github.com/oneclick/rubyinstaller2 | sed 's#.*refs/tags/RubyInstaller-##' \
+      | grep -E "^${current%.*-*}\.[0-9]+-[0-9]+$" | sort -V | tail -1 ;;
     kubectl) curl -fsSL https://dl.k8s.io/release/stable.txt ;;
     terraform) curl -fsSL "https://registry.terraform.io/v1/providers/$1/versions" | jq -r '[.versions[].version | select(test("^[0-9]+\\.[0-9]+\\.[0-9]+$"))] | sort_by(split(".") | map(tonumber)) | last' ;;
     mongodb) curl -fsSL https://downloads.mongodb.org/full.json | jq -r '[.versions[] | select(.production_release) | .version] | first' ;;
