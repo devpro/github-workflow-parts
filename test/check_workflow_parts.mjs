@@ -465,7 +465,8 @@ function checkIstarci() {
     ...list(mapping(config.workflow).skipJobs),
   ]
   for (const pattern of patterns) {
-    const regExp = globToRegExp(pattern)
+    // matches the caller part of an id IstarCI gives a job of a called workflow, as test-puppet-quality__puppet-quality__1
+    const regExp = globToRegExp(pattern.split('__')[0])
     if (!jobs.some((job) => regExp.test(job))) fail('.istarci.yml', `pattern '${pattern}' matches no job of the CI workflow`)
   }
 }

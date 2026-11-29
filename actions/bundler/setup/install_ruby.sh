@@ -27,6 +27,9 @@ if [ "${RUNNER_OS:-}" = Windows ]; then
   # Keeps the options as they are, because the bash of Git converts an argument that starts with a slash to a path.
   MSYS2_ARG_CONV_EXCL='*' "./${installer}" /verysilent /currentuser "/dir=${ruby_dir}" \
     /tasks=noassocfiles,nomodpath,noridkinstall /components=ruby,msys2
+  # Creates the keyring of pacman, because RubyInstaller installs the MSYS2 packages a gem asks for with pacman, libffi for fiddle,
+  # and only the first login shell of MSYS2 creates it, which the bash of Git never starts.
+  MSYSTEM=MSYS CHERE_INVOKING=1 "$(cygpath -u "${ruby_dir}")/msys64/usr/bin/bash.exe" -lc 'pacman-key --init && pacman-key --populate msys2'
   printf '%s\\bin\n' "$ruby_dir" >> "$GITHUB_PATH"
   "$(cygpath -u "${ruby_dir}")/bin/ruby" --version
   exit 0
