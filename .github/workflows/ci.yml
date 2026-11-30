@@ -1045,8 +1045,13 @@ jobs:
           [ "$PACKAGE_PATH" = "${RUNNER_TEMP}/pkg/devpro-fixture-1.0.0.tar.gz" ]
           [ "$SHA256_PATH" = "${PACKAGE_PATH}.sha256" ]
           (cd "${RUNNER_TEMP}/pkg" && sha256sum --check devpro-fixture-1.0.0.tar.gz.sha256)
-          [ "$(tar -tzf "$PACKAGE_PATH" | grep -v '/$' | sort | tr '\n' ' ')" = \
-            "devpro-fixture-1.0.0/examples/init.pp devpro-fixture-1.0.0/manifests/init.pp devpro-fixture-1.0.0/metadata.json " ]
+          content="$(tar -tzf "$PACKAGE_PATH" | sort | tr '\n' ' ')"
+          expected="devpro-fixture-1.0.0 devpro-fixture-1.0.0/examples devpro-fixture-1.0.0/examples/init.pp"
+          expected+=" devpro-fixture-1.0.0/manifests devpro-fixture-1.0.0/manifests/init.pp devpro-fixture-1.0.0/metadata.json "
+          if [ "$content" != "$expected" ]; then
+            echo "::error::The package has '${content}', not '${expected}'"
+            exit 1
+          fi
       - name: Verify the action refuses a folder without metadata.json, with the expected message
         working-directory: test/fixtures/puppet
         run: |
