@@ -47,6 +47,7 @@ Node.js:
 Puppet:
 
 - [Check a module, apply its examples and scan its gems](.github/workflows/reusable-puppet-quality.yml)
+- [Release each new version of a module as a GitHub release, with its package, sha256 and attested provenance](.github/workflows/reusable-puppet-publication.yml)
 
 Terraform:
 
@@ -79,6 +80,10 @@ Containers:
 Git:
 
 - [Tell whether a commit changes some paths](actions/git/check-changes/action.yml)
+
+GitHub:
+
+- [Publish files as an immutable GitHub release, one time for each tag](actions/github-release/publish/action.yml)
 
 Go:
 
@@ -118,6 +123,7 @@ Puppet:
 
 - [Check a module with voxpupuli-test](actions/puppet/check/action.yml)
 - [Apply the examples of a module two times, to verify it is idempotent](actions/puppet/apply/action.yml)
+- [Build the package of a module and its sha256](actions/puppet/package/action.yml)
 
 Ruby:
 

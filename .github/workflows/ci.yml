@@ -1017,6 +1017,43 @@ jobs:
             "::error file=${RUNNER_TEMP}/failing/init.pp::The first run failed with the exit code 4"
           refuse test/fixtures/puppet/unlinted examples "::error::No manifest in examples"
 
+  test-puppet-package:
+    name: "Test / Puppet package action"
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Clone repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install the gems of the Puppet fixtures
+        uses: ./actions/bundler/setup
+        with:
+          working-directory: test/fixtures/puppet
+      - name: Build the package of the module
+        id: package
+        uses: ./actions/puppet/package
+        with:
+          working-directory: test/fixtures/puppet/module
+          output-directory: ${{ runner.temp }}/pkg
+      # Expects only the files of the module, because puppet-modulebuilder leaves out the spec and the tool files.
+      - name: Verify the package, its content and its sha256
+        env:
+          PACKAGE_PATH: ${{ steps.package.outputs.package-path }}
+          SHA256_PATH: ${{ steps.package.outputs.sha256-path }}
+        run: |
+          [ "$PACKAGE_PATH" = "${RUNNER_TEMP}/pkg/devpro-fixture-1.0.0.tar.gz" ]
+          [ "$SHA256_PATH" = "${PACKAGE_PATH}.sha256" ]
+          (cd "${RUNNER_TEMP}/pkg" && sha256sum --check devpro-fixture-1.0.0.tar.gz.sha256)
+          [ "$(tar -tzf "$PACKAGE_PATH" | grep -v '/$' | sort | tr '\n' ' ')" = \
+            "devpro-fixture-1.0.0/examples/init.pp devpro-fixture-1.0.0/manifests/init.pp devpro-fixture-1.0.0/metadata.json " ]
+      - name: Verify the action refuses a folder without metadata.json, with the expected message
+        working-directory: test/fixtures/puppet
+        run: |
+          "${GITHUB_WORKSPACE}/test/expect_failure.sh" \
+            "::error::No metadata.json in ${GITHUB_WORKSPACE}/test/fixtures/puppet: set working-directory to the folder of the module" \
+            env INPUT_OUTPUT_DIRECTORY="${RUNNER_TEMP}/pkg" "${GITHUB_WORKSPACE}/actions/puppet/package/build_package.sh"
+
   # Tests the install of Ruby+Devkit, the Windows paths and the Windows facts of Puppet.
   test-puppet-check-apply-windows:
     name: "Test / Bundler setup, Puppet check and apply actions on Windows"

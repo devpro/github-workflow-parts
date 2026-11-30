@@ -1,0 +1,39 @@
+name: Publish files as a GitHub release
+description: |
+  Creates the release of a tag on the commit of the run, with files as assets and generated notes, unless the tag already has a published release.
+  Creates the release as a draft and publishes it after the last upload, so that an immutable release gets all its assets.
+  Requires "contents: write" from the caller.
+  Linux runners (for example ubuntu-latest), with curl and jq.
+
+inputs:
+  tag:
+    description: Tag of the release, for example v1.2.0
+    required: true
+  files:
+    description: Paths of the files to upload, one for each line
+    required: true
+  token:
+    description: 'Token with "contents: write" on the repository of the run'
+    required: false
+    default: ${{ github.token }}
+
+outputs:
+  published:
+    description: Set to "true" when the action published the release, or "false" when the tag already had one
+    value: ${{ steps.publish.outputs.published }}
+  release-url:
+    description: URL of the release page
+    value: ${{ steps.publish.outputs.release-url }}
+
+runs:
+  using: "composite"
+  steps:
+    - name: Publish the release
+      id: publish
+      shell: bash
+      env:
+        INPUT_FILES: ${{ inputs.files }}
+        INPUT_TAG: ${{ inputs.tag }}
+        INPUT_TOKEN: ${{ inputs.token }}
+      run: |
+        "${GITHUB_ACTION_PATH}/publish_release.sh"

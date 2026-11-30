@@ -16,8 +16,10 @@ const SELF_REPOSITORY = 'devpro/github-workflow-parts'
 // Lists the parts that no CI job can test, with the reason, so that the coverage check accepts them.
 const UNTESTED_PARTS = {
   'actions/fossa/analyze': 'needs a FOSSA API key',
+  'actions/github-release/publish': 'creates GitHub releases',
   'actions/mongodb-atlas/add-runner-ip': 'needs MongoDB Atlas credentials',
   '.github/workflows/reusable-helm-publication.yml': 'creates GitHub releases and pushes to the Pages branch of the repository',
+  '.github/workflows/reusable-puppet-publication.yml': 'creates GitHub releases and attests their packages',
   '.github/workflows/reusable-terraform-deployment.yml': 'needs MongoDB Atlas credentials and a Terraform backend',
 }
 

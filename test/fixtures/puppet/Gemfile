@@ -8,3 +8,5 @@ gem 'voxpupuli-test', '~> 15.0'
 gem 'json', '~> 2.21'
 # Installs ffi, because openvox requires it on Windows, and the openvox gem that Bundler picks for x64-mingw-ucrt, the platform of Ruby on Windows, does not depend on it.
 gem 'ffi', '~> 1.17'
+# Builds the package of the fixture module, which the Puppet package action needs
+gem 'puppet-modulebuilder', '~> 2.1'

@@ -1,0 +1,144 @@
+name: Reusable - Puppet publication
+
+# Requires "contents: write" from the caller to create the release.
+# Requires "id-token: write" and "attestations: write" from the caller to attest the provenance of the package.
+# Releases each version of metadata.json one time, as the tag v<version>, with the package, its sha256 and its Sigstore bundle.
+on:
+  workflow_call:
+    inputs:
+      job-name:
+        description: Job name
+        type: string
+        required: false
+        default: Publication
+      operating-system:
+        description: Operating system executing the runner
+        type: string
+        required: false
+        default: ubuntu-latest
+      timeout-minutes:
+        description: Minutes the job may run before it is cancelled
+        type: number
+        required: false
+        default: 20
+      working-directory:
+        description: Folder of the module, with its metadata.json and a Gemfile that has puppet-modulebuilder
+        type: string
+        required: false
+        default: "."
+      gemfile:
+        description: Path of the Gemfile, relative to the working directory
+        type: string
+        required: false
+        default: "Gemfile"
+      workflow-parts-version:
+        description: >-
+          GitHub workflow parts version (branch/tag/SHA).
+          Use the same version as the one that calls this reusable workflow.
+          Ignored when this repository is the caller, because it tests the actions of the current commit.
+        type: string
+        required: false
+        default: "main"
+    outputs:
+      published:
+        description: Set to "true" when the run released the version, or "false" when it was already released
+        value: ${{ jobs.puppet-publication.outputs.published }}
+      release-url:
+        description: URL of the release page
+        value: ${{ jobs.puppet-publication.outputs.release-url }}
+      version:
+        description: Version of the module, read from its metadata.json
+        value: ${{ jobs.puppet-publication.outputs.version }}
+
+jobs:
+  puppet-publication:
+    name: ${{ inputs.job-name }}
+    runs-on: ${{ inputs.operating-system }}
+    timeout-minutes: ${{ inputs.timeout-minutes }}
+    outputs:
+      published: ${{ steps.release.outputs.published || 'false' }}
+      release-url: ${{ steps.release.outputs.release-url || steps.version.outputs.release-url }}
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      # clones the module next to the workflow parts, so that the package has no file of the workflow parts
+      - name: Clone repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          path: source
+          persist-credentials: false
+      - name: Checkout workflow parts
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          repository: devpro/github-workflow-parts
+          # Uses the current commit when this repository is the caller, so that the CI tests the actions of that commit.
+          ref: ${{ github.repository == 'devpro/github-workflow-parts' && github.sha || inputs.workflow-parts-version }}
+          path: workflow-parts
+          persist-credentials: false
+      # Stops before the build when the version is released, so that a run creates no attestation for a package that it does not publish.
+      - name: Find the release of the version
+        id: version
+        working-directory: source/${{ inputs.working-directory }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version="$(jq -r '.version // empty' metadata.json)"
+          if [[ -z "$version" ]]; then
+            echo "::error::metadata.json gives no version"
+            exit 1
+          fi
+          tag="v${version}"
+          status="$(curl -sS -o /dev/null -w '%{http_code}' -H "Authorization: Bearer ${GH_TOKEN}" -H "Accept: application/vnd.github+json" \
+            "${GITHUB_API_URL}/repos/${GITHUB_REPOSITORY}/releases/tags/${tag}")"
+          case "$status" in
+            200) released=true; echo "The release ${tag} is already published: change the version in metadata.json to release" ;;
+            404) released=false ;;
+            *) echo "::error::GitHub gave the HTTP status ${status} for the release ${tag}"; exit 1 ;;
+          esac
+          {
+            echo "version=${version}"
+            echo "tag=${tag}"
+            echo "released=${released}"
+            echo "release-url=${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/releases/tag/${tag}"
+          } >> "$GITHUB_OUTPUT"
+      - name: Setup Bundler and install the gems
+        if: steps.version.outputs.released == 'false'
+        uses: ./workflow-parts/actions/bundler/setup
+        with:
+          working-directory: source/${{ inputs.working-directory }}
+          gemfile: ${{ inputs.gemfile }}
+      # builds outside the clone, so that the package never contains an earlier build
+      - name: Build the package
+        id: package
+        if: steps.version.outputs.released == 'false'
+        uses: ./workflow-parts/actions/puppet/package
+        with:
+          working-directory: source/${{ inputs.working-directory }}
+          output-directory: ${{ runner.temp }}/pkg
+      # signs the SLSA provenance of the package with the OIDC identity of this workflow, keyless with Sigstore,
+      # so that a user verifies the source, the commit and the workflow of the package with cosign verify-blob-attestation
+      - name: Attest the provenance of the package
+        id: attest
+        if: steps.version.outputs.released == 'false'
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8  # v4.2.2
+        with:
+          subject-path: ${{ steps.package.outputs.package-path }}
+      # gives the Sigstore bundle with the package, so that a verification needs no GitHub API
+      - name: Copy the Sigstore bundle next to the package
+        id: bundle
+        if: steps.version.outputs.released == 'false'
+        env:
+          SIGSTORE_BUNDLE: ${{ steps.attest.outputs.bundle-path }}
+          PACKAGE_PATH: ${{ steps.package.outputs.package-path }}
+        run: |
+          cp "$SIGSTORE_BUNDLE" "${PACKAGE_PATH}.sigstore.json"
+          echo "path=${PACKAGE_PATH}.sigstore.json" >> "$GITHUB_OUTPUT"
+      - name: Publish the release
+        id: release
+        if: steps.version.outputs.released == 'false'
+        uses: ./workflow-parts/actions/github-release/publish
+        with:
+          tag: ${{ steps.version.outputs.tag }}
+          files: |
+            ${{ steps.package.outputs.package-path }}
+            ${{ steps.package.outputs.sha256-path }}
+            ${{ steps.bundle.outputs.path }}
