@@ -1,0 +1,35 @@
+name: Build the package of a Puppet module
+description: |
+  Builds the package of a Puppet module with puppet-modulebuilder, as pdk build and the Forge do, and writes its sha256.
+  Requires the gems of the module, installed by actions/bundler/setup, with puppet-modulebuilder in its Gemfile.
+  Linux runners (for example ubuntu-latest).
+
+inputs:
+  working-directory:
+    description: Folder of the module, with its metadata.json
+    required: false
+    default: "."
+  output-directory:
+    description: Folder of the package, relative to the working directory or absolute
+    required: false
+    default: "pkg"
+
+outputs:
+  package-path:
+    description: Absolute path of the package, named <owner>-<name>-<version>.tar.gz
+    value: ${{ steps.build.outputs.package-path }}
+  sha256-path:
+    description: Absolute path of the sha256 file of the package, in the format of sha256sum
+    value: ${{ steps.build.outputs.sha256-path }}
+
+runs:
+  using: "composite"
+  steps:
+    - name: Build the package
+      id: build
+      shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      env:
+        INPUT_OUTPUT_DIRECTORY: ${{ inputs.output-directory }}
+      run: |
+        "${GITHUB_ACTION_PATH}/build_package.sh"

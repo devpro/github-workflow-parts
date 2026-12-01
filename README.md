@@ -44,6 +44,11 @@ Node.js:
 - [Lint, build, test and analyze the code](.github/workflows/reusable-node-quality.yml)
 - [Publish a package to npmjs.org or GitHub Packages](.github/workflows/reusable-npm-publication.yml)
 
+Puppet:
+
+- [Check a module, apply its examples and scan its gems](.github/workflows/reusable-puppet-quality.yml)
+- [Release each new version of a module as a GitHub release, with its package, sha256 and attested provenance](.github/workflows/reusable-puppet-publication.yml)
+
 Terraform:
 
 - [Deploy or destroy an environment](.github/workflows/reusable-terraform-deployment.yml)
@@ -75,6 +80,10 @@ Containers:
 Git:
 
 - [Tell whether a commit changes some paths](actions/git/check-changes/action.yml)
+
+GitHub:
+
+- [Publish files as an immutable GitHub release, one time for each tag](actions/github-release/publish/action.yml)
 
 Go:
 
@@ -109,6 +118,16 @@ Node.js:
 
 - [Publish a package unless its version already is](actions/npm/publish/action.yml)
 - [Install the Playwright browsers](actions/playwright/install/action.yml)
+
+Puppet:
+
+- [Check a module with voxpupuli-test](actions/puppet/check/action.yml)
+- [Apply the examples of a module two times, to verify it is idempotent](actions/puppet/apply/action.yml)
+- [Build the package of a module and its sha256](actions/puppet/package/action.yml)
+
+Ruby:
+
+- [Setup Bundler and install the gems of a lock file with checksums](actions/bundler/setup/action.yml)
 
 Search engines:
 

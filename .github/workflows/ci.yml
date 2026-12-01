@@ -99,7 +99,7 @@ jobs:
           kubectl-version: v1.36.4
       - name: Verify the versions
         run: |
-          # Compared once captured, since a reader closing the pipe early fails the step with SIGPIPE under pipefail.
+          # Captures each output before the comparison, because a pipe that closes early causes a SIGPIPE failure with pipefail.
           [[ "$(terraform version)" == "Terraform v1.9.8"* ]]
           [[ "$(tflint --version)" == *"version 0.53.0"* ]]
           [[ "$(helm version --short)" == v3.16.4+* ]]
@@ -108,91 +108,96 @@ jobs:
           [[ "$(kind version)" == "kind v0.32.0 "* ]]
           [[ "$(kubectl version --client)" == *"v1.36.4"* ]]
 
-  # A setup action that cannot verify what it downloaded stops the job rather than running it.
+  # Tests that a setup action stops the job when it cannot verify a download.
+  # Runs the scripts of the actions through test/expect_failure.sh, so that a passing job shows no failed step and no error annotation.
+  # Gives each script a GITHUB_PATH of its own, so that a refused tool never reaches the PATH of the next steps.
   test-setup-fails-closed:
     name: "Test / Setup actions fail on a missing release or a wrong checksum"
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    env:
+      WRONG_SHA256: "0000000000000000000000000000000000000000000000000000000000000000"
     steps:
       - name: Clone repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           persist-credentials: false
-      - name: Install a terraform release that does not exist
-        id: terraform-missing-release
-        continue-on-error: true
-        uses: ./actions/terraform/setup
-        with:
-          terraform-version: 0.0.0
-      - name: Install a Trivy release that does not exist
-        id: trivy-missing-release
-        continue-on-error: true
-        uses: ./actions/trivy/scan
-        with:
-          trivy-version: 0.0.0
-          scan-type: config
-          target: test/fixtures/terraform
-      - name: Install a Cosign release that does not exist
-        id: cosign-missing-release
-        continue-on-error: true
-        uses: ./actions/cosign/sign
-        with:
-          cosign-version: v0.0.0
-          image-name: busybox
-          image-path: docker.io/library
-          image-tag: "1.37"
-          readonly: "true"
-      - name: Install a Task release that does not exist
-        id: task-missing-release
-        continue-on-error: true
-        uses: ./actions/task/setup
-        with:
-          task-version: v0.0.0
-      - name: Install kube-linter with a checksum that does not match
-        id: kube-linter-wrong-checksum
-        continue-on-error: true
-        uses: ./actions/kube-linter/setup
-        with:
-          kube-linter-sha256: "0000000000000000000000000000000000000000000000000000000000000000"
-      - name: Install Opengrep with a checksum that does not match
-        id: opengrep-wrong-checksum
-        continue-on-error: true
-        uses: ./actions/opengrep/setup
-        with:
-          opengrep-sha256: "0000000000000000000000000000000000000000000000000000000000000000"
-      - name: Install chart-releaser with a checksum that does not match
-        id: chart-releaser-wrong-checksum
-        continue-on-error: true
-        uses: ./actions/chart-releaser/setup
-        with:
-          chart-releaser-sha256: "0000000000000000000000000000000000000000000000000000000000000000"
-      - name: Install helm-repo-html with a checksum that does not match
-        id: helm-repo-html-wrong-checksum
-        continue-on-error: true
-        uses: ./actions/helm-repo-html/setup
-        with:
-          helm-repo-html-sha256: "0000000000000000000000000000000000000000000000000000000000000000"
-      - name: Install a kind release that does not exist
-        id: kind-missing-release
-        continue-on-error: true
-        uses: ./actions/kind/setup
-        with:
-          kind-version: v0.0.0
-      - name: Start MongoDB with a mongosh archive whose checksum does not match
-        id: mongodb-wrong-checksum
-        continue-on-error: true
-        uses: ./actions/mongodb/start
-        with:
-          mongosh-sha256: "0000000000000000000000000000000000000000000000000000000000000000"
-      - name: Verify every step failed
-        env:
-          STEPS: ${{ toJSON(steps) }}
+      - name: Verify each action refuses a release that does not exist, with the expected message
         run: |
-          passed=$(jq -r 'to_entries[] | select(.value.outcome != "failure") | .key' <<< "$STEPS")
-          if [ -n "$passed" ]; then
-            echo "Steps that did not fail: $passed" >&2
-            exit 1
-          fi
+          refuse() {
+            local script="$1"
+            shift
+            env GITHUB_PATH="$(mktemp)" "$@" test/expect_failure.sh "curl: (22) The requested URL returned error: 404" "actions/${script}"
+          }
+          refuse terraform/setup/install_terraform.sh INPUT_TERRAFORM_VERSION=0.0.0
+          refuse trivy/setup/install_trivy.sh INPUT_TRIVY_VERSION=0.0.0
+          refuse cosign/sign/install_cosign.sh INPUT_COSIGN_VERSION=v0.0.0
+          refuse task/setup/install_task.sh INPUT_TASK_VERSION=v0.0.0
+          refuse kind/setup/install_kind.sh INPUT_KIND_VERSION=v0.0.0 INPUT_KUBECTL_VERSION=v0.0.0
+      # Writes for each case the files that the fake curl serves, named as the last part of their URL, for an X64 runner.
+      - name: Write downloads whose checksum does not match
+        run: |
+          serve() {
+            mkdir -p "${RUNNER_TEMP}/downloads/$1"
+            printf '%s\n' "${3:-content of $2}" > "${RUNNER_TEMP}/downloads/$1/$2"
+          }
+          checksum() {
+            (cd "${RUNNER_TEMP}/downloads/$1" && sha256sum "$2" > "$3")
+          }
+          serve terraform terraform_1.0.0_linux_amd64.zip
+          serve terraform terraform_1.0.0_SHA256SUMS "${WRONG_SHA256}  terraform_1.0.0_linux_amd64.zip"
+          serve trivy trivy_1.0.0_Linux-64bit.tar.gz
+          serve trivy trivy_1.0.0_checksums.txt "${WRONG_SHA256}  trivy_1.0.0_Linux-64bit.tar.gz"
+          serve cosign cosign-linux-amd64
+          serve cosign cosign_checksums.txt "${WRONG_SHA256}  cosign-linux-amd64"
+          serve task task_linux_amd64.tar.gz
+          serve task task_checksums.txt "${WRONG_SHA256}  task_linux_amd64.tar.gz"
+          serve kind kind-linux-amd64
+          serve kind kind-linux-amd64.sha256sum "${WRONG_SHA256}  kind-linux-amd64"
+          serve kubectl kind-linux-amd64
+          checksum kubectl kind-linux-amd64 kind-linux-amd64.sha256sum
+          serve kubectl kubectl
+          serve kubectl kubectl.sha256 "${WRONG_SHA256}"
+          serve kube-linter kube-linter-linux.tar.gz
+          serve opengrep opengrep_linux_x86
+          serve chart-releaser chart-releaser_1.0.0_linux_amd64.tar.gz
+          serve helm-repo-html helm-repo-html_Linux_x86_64.tar.gz
+          serve mongodb mongodb-linux-x86_64-ubuntu2404-1.0.0.tgz
+          serve mongodb mongodb-linux-x86_64-ubuntu2404-1.0.0.tgz.sha256 "${WRONG_SHA256}  mongodb-linux-x86_64-ubuntu2404-1.0.0.tgz"
+          serve mongodb mongosh-1.0.0-linux-x64.tgz
+          serve mongosh mongodb-linux-x86_64-ubuntu2404-1.0.0.tgz
+          checksum mongosh mongodb-linux-x86_64-ubuntu2404-1.0.0.tgz mongodb-linux-x86_64-ubuntu2404-1.0.0.tgz.sha256
+          serve mongosh mongosh-1.0.0-linux-x64.tgz
+      - name: Verify each action refuses a download whose checksum does not match, with the expected message
+        env:
+          RUNNER_ARCH: X64
+        run: |
+          fake_bin="$(mktemp -d)"
+          ln -s "${GITHUB_WORKSPACE}/test/fake_curl.sh" "${fake_bin}/curl"
+          refuse() {
+            local case="$1" file="$2" script="$3"
+            shift 3
+            env PATH="${fake_bin}:${PATH}" FAKE_CURL_FILES="${RUNNER_TEMP}/downloads/${case}" GITHUB_PATH="$(mktemp)" "$@" \
+              test/expect_failure.sh "::error::Checksum verification failed for ${file}" "actions/${script}"
+          }
+          refuse terraform terraform_1.0.0_linux_amd64.zip terraform/setup/install_terraform.sh INPUT_TERRAFORM_VERSION=1.0.0
+          refuse trivy trivy_1.0.0_Linux-64bit.tar.gz trivy/setup/install_trivy.sh INPUT_TRIVY_VERSION=1.0.0
+          refuse cosign cosign-linux-amd64 cosign/sign/install_cosign.sh INPUT_COSIGN_VERSION=v1.0.0
+          refuse task task_linux_amd64.tar.gz task/setup/install_task.sh INPUT_TASK_VERSION=v1.0.0
+          refuse kind kind-linux-amd64 kind/setup/install_kind.sh INPUT_KIND_VERSION=v1.0.0 INPUT_KUBECTL_VERSION=v1.0.0
+          refuse kubectl kubectl kind/setup/install_kind.sh INPUT_KIND_VERSION=v1.0.0 INPUT_KUBECTL_VERSION=v1.0.0
+          refuse kube-linter kube-linter-linux.tar.gz kube-linter/setup/install_kube_linter.sh \
+            INPUT_KUBE_LINTER_VERSION=v1.0.0 INPUT_KUBE_LINTER_SHA256="$WRONG_SHA256" INPUT_KUBE_LINTER_SHA256_ARM64="$WRONG_SHA256"
+          refuse opengrep opengrep_linux_x86 opengrep/setup/install_opengrep.sh \
+            INPUT_OPENGREP_VERSION=v1.0.0 INPUT_OPENGREP_SHA256="$WRONG_SHA256" INPUT_OPENGREP_SHA256_ARM64="$WRONG_SHA256"
+          refuse chart-releaser chart-releaser_1.0.0_linux_amd64.tar.gz chart-releaser/setup/install_chart_releaser.sh \
+            INPUT_CHART_RELEASER_VERSION=v1.0.0 INPUT_CHART_RELEASER_SHA256="$WRONG_SHA256" INPUT_CHART_RELEASER_SHA256_ARM64="$WRONG_SHA256"
+          refuse helm-repo-html helm-repo-html_Linux_x86_64.tar.gz helm-repo-html/setup/install_helm_repo_html.sh \
+            INPUT_HELM_REPO_HTML_VERSION=v1.0.0 INPUT_HELM_REPO_HTML_SHA256="$WRONG_SHA256" INPUT_HELM_REPO_HTML_SHA256_ARM64="$WRONG_SHA256"
+          mongodb_inputs=(INPUT_MONGODB_VERSION=1.0.0 INPUT_MONGOSH_VERSION=1.0.0 INPUT_MONGOSH_SHA256="$WRONG_SHA256"
+            INPUT_MONGOSH_SHA256_ARM64="$WRONG_SHA256" INPUT_PORT=27017 INPUT_REPLICA_SET=)
+          refuse mongodb mongodb-linux-x86_64-ubuntu2404-1.0.0.tgz mongodb/start/start_mongodb.sh "${mongodb_inputs[@]}"
+          refuse mongosh mongosh-1.0.0-linux-x64.tgz mongodb/start/start_mongodb.sh "${mongodb_inputs[@]}"
 
   test-helm-setup:
     name: "Test / Helm setup action"
@@ -240,13 +245,14 @@ jobs:
           kube-linter lint "${RUNNER_TEMP}/demo" --format json > "${RUNNER_TEMP}/kube-linter.json" || true
           jq -e '.Reports != null' "${RUNNER_TEMP}/kube-linter.json"
           mkdir -p "${RUNNER_TEMP}/demo/tests"
-          printf '%s\n' 'suite: deployment' 'templates: [templates/deployment.yaml]' 'tests:' '  - it: renders a deployment' '    asserts:' '      - isKind:' '          of: Deployment' > "${RUNNER_TEMP}/demo/tests/deployment_test.yaml"
+          printf '%s\n' 'suite: deployment' 'templates: [templates/deployment.yaml]' 'tests:' \
+            '  - it: renders a deployment' '    asserts:' '      - isKind:' '          of: Deployment' > "${RUNNER_TEMP}/demo/tests/deployment_test.yaml"
           untt "${RUNNER_TEMP}/demo"
           kind version
           kubectl version --client
           cr package "${RUNNER_TEMP}/demo" --package-path "${RUNNER_TEMP}/packages"
           helm repo index "${RUNNER_TEMP}/packages"
-          # A Go template, whose variables the shell must leave alone.
+          # Uses single quotes so that the shell does not replace the variables of the Go template.
           # shellcheck disable=SC2016
           echo '{{ range $name, $versions := .Entries }}{{ $name }}{{ end }}' > "${RUNNER_TEMP}/packages/index.tpl"
           helm-repo-html --input "${RUNNER_TEMP}/packages/index.yaml" --template "${RUNNER_TEMP}/packages/index.tpl" --output "${RUNNER_TEMP}/packages/index.html"
@@ -271,7 +277,7 @@ jobs:
         run: |
           mkdir -p "${RUNNER_TEMP}/opengrep-fixture"
           printf '%s\n' 'const input = process.argv[2];' 'eval(input);' > "${RUNNER_TEMP}/opengrep-fixture/app.js"
-          # $X is a metavariable of the Opengrep pattern, which the shell must leave as it is.
+          # Uses single quotes so that the shell does not replace $X, a metavariable of the Opengrep pattern.
           # shellcheck disable=SC2016
           [ "$(opengrep scan --quiet --json -e 'eval($X)' --lang js "${RUNNER_TEMP}/opengrep-fixture" | jq '.results | length')" = 1 ]
           trivy fs --quiet --scanners vuln --exit-code 0 test/fixtures/node
@@ -322,7 +328,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Setup Go
-        uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e  # v7.0.0
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5  # v7.1.0
         with:
           go-version-file: test/fixtures/go/module/go.mod
           cache: false
@@ -364,7 +370,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           persist-credentials: false
-      # The server outlives this step, which the next ones reach, and goes with the job.
+      # Keeps the server in operation after this step, because the next steps use it until the job ends.
       - name: Serve a sitemap index and an IndexNow API that records the submission
         run: |
           nohup node test/fixtures/indexnow/server.js "${RUNNER_TEMP}/indexnow.json" 18089 > "${RUNNER_TEMP}/indexnow.log" 2>&1 &
@@ -425,7 +431,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           persist-credentials: false
-      # Signing needs an OIDC token and a registry to push to, so the run stops short of it.
+      # Does not sign, because a signature needs an OIDC token and write access to a registry.
       - name: Install Cosign and read the digest of a public image
         id: cosign
         uses: ./actions/cosign/sign
@@ -531,7 +537,7 @@ jobs:
           image-definition: test/fixtures/container/base/Dockerfile
           image-repository: localhost:5000/build-test-base
           image-tag: ${{ github.run_id }}
-      # The derived image fails to build unless the build argument names the base pushed above.
+      # Tests the build argument, because the build fails when the argument does not give the base from the previous step.
       - name: Build and push the derived image
         id: derived
         uses: ./actions/container/build-push
@@ -555,7 +561,7 @@ jobs:
             fi
           done
 
-  # A Windows image is built on the Windows runner alone, and a CI run pushes nothing.
+  # Builds only a Windows image on the Windows runner, and pushes nothing from the CI.
   test-windows-container-publication:
     name: "Test / Container publication reusable workflow, a Windows image without push"
     uses: ./.github/workflows/reusable-container-publication.yml
@@ -598,13 +604,14 @@ jobs:
         run: |
           image="localhost:5000/native-test@${DIGEST}"
           architectures=$(docker buildx imagetools inspect "$image" --raw | jq -r '[.manifests[]?.platform | select(.os == "linux") | .architecture] | join(",")')
-          # A single platform pushed without attestations is a manifest rather than a list, and names its architecture in its configuration.
+          # Reads the architecture from the image configuration when there is no manifest list.
+          # An image with one platform and no attestations has no list.
           if [ -z "$architectures" ]; then
             architectures=$(docker buildx imagetools inspect "$image" --format '{{json .Image}}' | jq -r .architecture)
           fi
           [ "$architectures" = arm64 ]
 
-  # Each tool runs once installed, which a binary built for another processor does not.
+  # Tests that each tool runs, because a binary for another processor does not start.
   test-setup-arm64:
     name: "Test / Setup actions install arm64 binaries on an arm64 runner"
     runs-on: ubuntu-24.04-arm
@@ -653,10 +660,11 @@ jobs:
       - name: Verify the binaries are for arm64
         run: |
           for tool in terraform tflint helm ct goreleaser task kube-linter kubeconform untt kind kubectl opengrep mongod mongosh syft trivy; do
-            # The ELF machine field, 0xb7 being aarch64, read without the file command a runner image may lack.
+            # Reads the machine field of the ELF header, where 0xb7 means aarch64.
+            # Does not use the file command, because some runner images do not have it.
             [ "$(od -An -tx1 -j18 -N1 "$(command -v "$tool")" | tr -d ' ')" = b7 ]
           done
-          # The codeql command is a launcher script, run here so that its arm64 Java and extractors answer.
+          # Runs codeql instead of a header check, because it is a script that starts arm64 Java and extractors.
           codeql version --format=terse
 
   test-mongodb-start:
@@ -762,7 +770,7 @@ jobs:
           target-path: test/fixtures
           output-file: sbom-exclude-test.spdx.json
           upload-artifact: "false"
-      # PowerShell reads the JSON, as a Windows runner image may lack jq.
+      # Reads the JSON with PowerShell, because some Windows runner images do not have jq.
       - name: Verify SBOM was generated
         shell: pwsh
         run: |
@@ -795,7 +803,7 @@ jobs:
           format: sarif
           output-file: trivy-test.sarif
           severity: HIGH,CRITICAL
-      # The base fixture runs as root, which Trivy reports as a HIGH misconfiguration.
+      # Uses the base fixture, because it runs as root and Trivy reports this as a HIGH misconfiguration.
       - name: Scan a directory with a finding, failing on it
         id: trivy-finding
         continue-on-error: true
@@ -831,7 +839,7 @@ jobs:
           scan-type: config
           target: test/fixtures/terraform
           ignore-file: test/fixtures/trivy/missing.yaml
-      # The metadata of an installed Python package, a version with known vulnerabilities, stands for the binaries and packages of a directory.
+      # Scans the metadata of a Python package version that has known vulnerabilities.
       - name: Scan the installed packages of a directory with Trivy
         uses: ./actions/trivy/scan
         with:
@@ -852,28 +860,298 @@ jobs:
           [ "$EXPIRED_OUTCOME" = failure ]
           [ "$MISSING_IGNORE_FILE_OUTCOME" = failure ]
 
-  # The fixture locks the latest release of hashicorp/local, so a "Vulnerable provider" warning on it comes from the Go version and modules HashiCorp built it with.
-  # It is expected, shows the provider scan works, and goes away with a new release of the provider once the lock files are updated with terraform init -upgrade.
+  # Expects a "Vulnerable provider" warning for hashicorp/local, which shows that the provider scan works.
+  # The fixture locks the latest release, and the vulnerabilities come from the Go version and the modules of that release.
+  # To remove the warning, update the lock files with terraform init -upgrade when a new release is available.
   test-terraform-quality:
     name: "Test / Terraform quality reusable workflow"
     uses: ./.github/workflows/reusable-terraform-quality.yml
     with:
       working-directory: test/fixtures/terraform
 
+  # Runs only when SONAR_HOST_URL gives a Sonar server, for example the local SonarQube of IstarCI.
+  test-terraform-quality-sonar:
+    name: "Test / Terraform quality reusable workflow with Sonar"
+    if: vars.SONAR_HOST_URL != ''
+    uses: ./.github/workflows/reusable-terraform-quality.yml
+    with:
+      working-directory: test/fixtures/terraform
+      sonar-enabled: true
+      sonar-host-url: ${{ vars.SONAR_HOST_URL }}
+      sonar-organization: ${{ vars.SONAR_ORGANIZATION }}
+      sonar-project-key: github-workflow-parts-terraform-fixture
+      sonar-project-name: github-workflow-parts / terraform
+    secrets:
+      sonar-token: ${{ secrets.SONAR_TOKEN }}
+
+  # Runs the scripts of the actions for the cases that must fail, through test/expect_failure.sh,
+  # so that a passing job shows no failed step and no error annotation, and a failure for another reason fails the job.
+  test-bundler-setup:
+    name: "Test / Bundler setup action"
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Clone repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install the gems of the Puppet fixtures
+        uses: ./actions/bundler/setup
+        with:
+          working-directory: test/fixtures/puppet
+      - name: Verify Bundler and the gems are installed
+        run: |
+          [ "$(bundle --version)" = 4.1.1 ]
+          bundle exec puppet --version
+      # Gives a PATH with only bash and a sudo that fails, as on a runner without Ruby and without root access.
+      # Expects libffi-dev only when the runner has no ffi.h, because a PATH does not hide the headers.
+      - name: Verify the action refuses to install Ruby without sudo, with the expected message
+        run: |
+          no_ruby="$(mktemp -d)"
+          ln -s "$(command -v bash)" "${no_ruby}/bash"
+          printf '#!/bin/sh\nexit 1\n' > "${no_ruby}/sudo"
+          chmod +x "${no_ruby}/sudo"
+          missing="ruby make g++"
+          if ! compgen -G '/usr/include/ffi.h' > /dev/null && ! compgen -G '/usr/include/*/ffi.h' > /dev/null; then
+            missing="ruby libffi-dev make g++"
+          fi
+          test/expect_failure.sh \
+            "::error::Missing packages ${missing}, and sudo is not available to install them: use a runner or an image that has Ruby" \
+            env PATH="$no_ruby" actions/bundler/setup/install_ruby.sh
+      # Serves the gem and the answer of the rubygems.org API through the fake curl, named as the last part of their URL.
+      - name: Verify the action refuses a Bundler gem without the checksum of rubygems.org, with the expected message
+        env:
+          INPUT_BUNDLER_VERSION: "4.1.1"
+        run: |
+          fake_bin="$(mktemp -d)"
+          ln -s "${GITHUB_WORKSPACE}/test/fake_curl.sh" "${fake_bin}/curl"
+          for case in no-checksum wrong-checksum; do
+            mkdir -p "${RUNNER_TEMP}/downloads/${case}"
+            echo "content of the gem" > "${RUNNER_TEMP}/downloads/${case}/bundler-4.1.1.gem"
+          done
+          echo '{}' > "${RUNNER_TEMP}/downloads/no-checksum/4.1.1.json"
+          echo '{"sha":"0000000000000000000000000000000000000000000000000000000000000000"}' > "${RUNNER_TEMP}/downloads/wrong-checksum/4.1.1.json"
+          refuse() {
+            env PATH="${fake_bin}:${PATH}" FAKE_CURL_FILES="${RUNNER_TEMP}/downloads/$1" GITHUB_PATH="$(mktemp)" \
+              test/expect_failure.sh "$2" actions/bundler/setup/install_bundler.sh
+          }
+          refuse no-checksum "::error::rubygems.org gives no checksum for Bundler 4.1.1"
+          refuse wrong-checksum "::error::Checksum verification failed for bundler-4.1.1.gem"
+      - name: Write lock files that the action must refuse
+        run: |
+          for case in missing tampered unchecked other-bundler; do
+            mkdir -p "${RUNNER_TEMP}/${case}"
+            cp test/fixtures/puppet/Gemfile test/fixtures/puppet/Gemfile.lock "${RUNNER_TEMP}/${case}/"
+          done
+          rm "${RUNNER_TEMP}/missing/Gemfile.lock"
+          sed -i -E '0,/^  addressable .* sha256=/s/(^  addressable .* sha256=)[0-9a-f]{4}/\10000/' "${RUNNER_TEMP}/tampered/Gemfile.lock"
+          grep -q '^  addressable .* sha256=0000' "${RUNNER_TEMP}/tampered/Gemfile.lock"
+          sed -i -E '/^  addressable .* sha256=/d' "${RUNNER_TEMP}/unchecked/Gemfile.lock"
+          sed -i -E '/^BUNDLED WITH$/{n;s/.*/  4.0.25/}' "${RUNNER_TEMP}/other-bundler/Gemfile.lock"
+      # Gives each case an empty bundle folder, so that Bundler resolves the gems again,
+      # and another GITHUB_ENV, so that a refused lock file does not change the environment of the next steps.
+      - name: Verify the action refuses each lock file, with the expected message
+        env:
+          INPUT_BUNDLER_VERSION: "4.1.1"
+          INPUT_GEMFILE: Gemfile
+        run: |
+          refuse() {
+            (
+              cd "${RUNNER_TEMP}/$1"
+              export RUNNER_TEMP GITHUB_ENV
+              RUNNER_TEMP="$(mktemp -d)"
+              GITHUB_ENV="$(mktemp)"
+              "${GITHUB_WORKSPACE}/test/expect_failure.sh" "$2" "${GITHUB_WORKSPACE}/actions/bundler/setup/install_gems.sh"
+            )
+          }
+          refuse missing "::error::Gemfile.lock is missing: commit the lock file, so that each run installs the same gems"
+          refuse tampered "Bundler found mismatched checksums. This is a potential security risk."
+          refuse unchecked "::error::Gemfile.lock has no checksum for addressable (2.10.0): run 'bundle lock --add-checksums'"
+          refuse other-bundler "::error::Gemfile.lock is bundled with Bundler '4.0.25', not 4.1.1: run 'bundle _4.1.1_ update --bundler'"
+
+  test-puppet-check-apply:
+    name: "Test / Puppet check and apply actions"
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Clone repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install the gems of the Puppet fixtures
+        uses: ./actions/bundler/setup
+        with:
+          working-directory: test/fixtures/puppet
+      - name: Check a module that passes every check
+        uses: ./actions/puppet/check
+        with:
+          working-directory: test/fixtures/puppet/module
+      - name: Verify the check refuses a module that puppet-lint rejects, with the expected message
+        working-directory: test/fixtures/puppet/unlinted
+        run: |
+          "${GITHUB_WORKSPACE}/test/expect_failure.sh" "::error::The Puppet checks failed: lint" \
+            "${GITHUB_WORKSPACE}/actions/puppet/check/check_module.sh"
+      - name: Apply the examples of the module
+        uses: ./actions/puppet/apply
+        with:
+          working-directory: test/fixtures/puppet/module
+      - name: Verify the example wrote its file
+        run: '[ "$(cat /tmp/puppet-fixture.txt)" = "managed by Puppet" ]'
+      # Writes to a folder that does not exist, so that the first run fails also for root.
+      - name: Write an example that fails at the first run
+        run: |
+          mkdir -p "${RUNNER_TEMP}/failing"
+          echo "file { '/nonexistent/puppet-fixture.txt': ensure => file }" > "${RUNNER_TEMP}/failing/init.pp"
+      - name: Verify the apply refuses each failing example, with the expected message
+        run: |
+          refuse() {
+            (
+              cd "$1"
+              export INPUT_EXAMPLES="$2"
+              "${GITHUB_WORKSPACE}/test/expect_failure.sh" "$3" "${GITHUB_WORKSPACE}/actions/puppet/apply/apply_examples.sh"
+            )
+          }
+          refuse test/fixtures/puppet/not-idempotent examples \
+            "::error file=examples/init.pp::The second run is not idempotent, with the exit code 2"
+          refuse test/fixtures/puppet/module "${RUNNER_TEMP}/failing" \
+            "::error file=${RUNNER_TEMP}/failing/init.pp::The first run failed with the exit code 4"
+          refuse test/fixtures/puppet/unlinted examples "::error::No manifest in examples"
+
+  test-puppet-package:
+    name: "Test / Puppet package action"
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Clone repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install the gems of the Puppet fixtures
+        uses: ./actions/bundler/setup
+        with:
+          working-directory: test/fixtures/puppet
+      - name: Build the package of the module
+        id: package
+        uses: ./actions/puppet/package
+        with:
+          working-directory: test/fixtures/puppet/module
+          output-directory: ${{ runner.temp }}/pkg
+      # Expects only the files of the module, because puppet-modulebuilder leaves out the spec and the tool files.
+      - name: Verify the package, its content and its sha256
+        env:
+          PACKAGE_PATH: ${{ steps.package.outputs.package-path }}
+          SHA256_PATH: ${{ steps.package.outputs.sha256-path }}
+        run: |
+          [ "$PACKAGE_PATH" = "${RUNNER_TEMP}/pkg/devpro-fixture-1.0.0.tar.gz" ]
+          [ "$SHA256_PATH" = "${PACKAGE_PATH}.sha256" ]
+          (cd "${RUNNER_TEMP}/pkg" && sha256sum --check devpro-fixture-1.0.0.tar.gz.sha256)
+          content="$(tar -tzf "$PACKAGE_PATH" | sort | tr '\n' ' ')"
+          expected="devpro-fixture-1.0.0 devpro-fixture-1.0.0/examples devpro-fixture-1.0.0/examples/init.pp"
+          expected+=" devpro-fixture-1.0.0/manifests devpro-fixture-1.0.0/manifests/init.pp devpro-fixture-1.0.0/metadata.json "
+          if [ "$content" != "$expected" ]; then
+            echo "::error::The package has '${content}', not '${expected}'"
+            exit 1
+          fi
+      - name: Verify the action refuses a folder without metadata.json, with the expected message
+        working-directory: test/fixtures/puppet
+        run: |
+          "${GITHUB_WORKSPACE}/test/expect_failure.sh" \
+            "::error::No metadata.json in ${GITHUB_WORKSPACE}/test/fixtures/puppet: set working-directory to the folder of the module" \
+            env INPUT_OUTPUT_DIRECTORY="${RUNNER_TEMP}/pkg" "${GITHUB_WORKSPACE}/actions/puppet/package/build_package.sh"
+
+  # Tests the install of Ruby+Devkit, the Windows paths and the Windows facts of Puppet.
+  test-puppet-check-apply-windows:
+    name: "Test / Bundler setup, Puppet check and apply actions on Windows"
+    runs-on: windows-2025
+    timeout-minutes: 30
+    steps:
+      # keeps the line endings of git, because puppet-lint and RuboCop check the files as they are on Linux
+      - name: Disable git autocrlf
+        shell: bash
+        run: git config --global core.autocrlf false
+      - name: Clone repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install the gems of the Puppet fixtures
+        uses: ./actions/bundler/setup
+        with:
+          working-directory: test/fixtures/puppet
+      - name: Verify Ruby, Bundler and the gems are installed
+        shell: bash
+        run: |
+          [ "$(ruby -e 'print RUBY_VERSION')" = 3.4.13 ]
+          [ "$(bundle --version)" = 4.1.1 ]
+          bundle exec puppet --version
+      # Asks for another version, so that the action downloads an installer, served by the fake curl.
+      - name: Verify the action refuses a Ruby installer with a wrong checksum, with the expected message
+        shell: bash
+        env:
+          INPUT_RUBY_VERSION: "3.4.12-1"
+          INPUT_RUBY_SHA256: "0000000000000000000000000000000000000000000000000000000000000000"
+        run: |
+          fake_bin="$(mktemp -d)"
+          cp test/fake_curl.sh "${fake_bin}/curl"
+          downloads="$(mktemp -d)"
+          echo "content of the installer" > "${downloads}/rubyinstaller-devkit-3.4.12-1-x64.exe"
+          env PATH="${fake_bin}:${PATH}" FAKE_CURL_FILES="$downloads" GITHUB_PATH="$(mktemp)" \
+            test/expect_failure.sh "::error::Checksum verification failed for rubyinstaller-devkit-3.4.12-1-x64.exe" \
+            actions/bundler/setup/install_ruby.sh
+      - name: Check a module that passes every check
+        uses: ./actions/puppet/check
+        with:
+          working-directory: test/fixtures/puppet/module
+      - name: Apply the examples of the module
+        uses: ./actions/puppet/apply
+        with:
+          working-directory: test/fixtures/puppet/module
+      - name: Verify the example wrote its file
+        shell: bash
+        run: '[ "$(cat /c/Windows/Temp/puppet-fixture.txt)" = "managed by Puppet" ]'
+
+  test-puppet-quality:
+    name: "Test / Puppet quality reusable workflow"
+    uses: ./.github/workflows/reusable-puppet-quality.yml
+    with:
+      working-directory: test/fixtures/puppet/module
+      gemfile: ../Gemfile
+      acceptance-enabled: true
+
+  # Runs only when SONAR_HOST_URL gives a Sonar server, for example the local SonarQube of IstarCI.
+  test-puppet-quality-sonar:
+    name: "Test / Puppet quality reusable workflow with Sonar"
+    if: vars.SONAR_HOST_URL != ''
+    uses: ./.github/workflows/reusable-puppet-quality.yml
+    with:
+      working-directory: test/fixtures/puppet/module
+      gemfile: ../Gemfile
+      sonar-enabled: true
+      sonar-host-url: ${{ vars.SONAR_HOST_URL }}
+      sonar-organization: ${{ vars.SONAR_ORGANIZATION }}
+      sonar-project-key: github-workflow-parts-puppet-fixture
+      sonar-project-name: github-workflow-parts / puppet
+      # checks only on Linux, because the Sonar analysis runs only there
+      windows-runner: ""
+    secrets:
+      sonar-token: ${{ secrets.SONAR_TOKEN }}
+
   test-dotnet-quality:
     name: "Test / .NET quality reusable workflow"
     uses: ./.github/workflows/reusable-dotnet-quality.yml
     with:
       working-directory: test/fixtures/dotnet
-      # Each line runs as written, quotes included, or the commands fail.
+      # Tests that each line runs as written, with its quotes, because the commands fail if it does not.
       custom-commands: |
         words=("two words" three)
         [ "${#words[@]}" = 2 ]
         [ "$(dotnet --version | cut -d . -f 1)" -ge 10 ]
-      # The fixture holds a test that fails, which only the filter keeps the job from running, its quotes being read as shell quotes rather than passed on.
+        mongosh --quiet --eval 'db.hello().isWritablePrimary' "mongodb://127.0.0.1:27017/?replicaSet=rs0" | grep -qx true
+      mongodb-enabled: true
+      # Excludes a test that always fails, so that the job passes only when the filter works.
+      # The filter works only when the shell removes its quotes.
       dotnet-test-args: --report-xunit-trx --coverage --coverage-output-format cobertura --filter-not-namespace 'Fixture.Tests.LeftOut*'
 
-  # Runs where a Sonar server is set in SONAR_HOST_URL, as IstarCI provides a SonarQube locally, and is skipped otherwise.
+  # Runs only when SONAR_HOST_URL gives a Sonar server, for example the local SonarQube of IstarCI.
   test-dotnet-quality-sonar:
     name: "Test / .NET quality reusable workflow with Sonar"
     if: vars.SONAR_HOST_URL != ''
@@ -885,12 +1163,12 @@ jobs:
       sonar-host-url: ${{ vars.SONAR_HOST_URL }}
       sonar-organization: ${{ vars.SONAR_ORGANIZATION }}
       sonar-project-key: github-workflow-parts-dotnet-fixture
-      sonar-project-name: GitHub workflow parts .NET fixture
+      sonar-project-name: github-workflow-parts / dotnet
       sonar-settings-file: SonarQube.Analysis.xml
     secrets:
       sonar-token: ${{ secrets.SONAR_TOKEN }}
 
-  # The fixture mixes a project of the old format restored from packages.config and an SDK one, as .NET Framework code being migrated does.
+  # Tests an old-format project with packages.config and an SDK project together, as in a .NET Framework migration.
   test-windows-dotnet-framework-quality:
     name: "Test / .NET Framework quality reusable workflow"
     uses: ./.github/workflows/reusable-dotnet-framework-quality.yml
@@ -916,7 +1194,7 @@ jobs:
         with:
           dotnet-test-args: --report-xunit-trx --coverage --coverage-output-format cobertura --filter-not-namespace 'Fixture.Tests.LeftOut*'
           working-directory: test/fixtures/dotnet
-      # The paths are those the .NET quality workflow uploads as its artifact.
+      # Checks the paths that the .NET quality workflow uploads as an artifact.
       - name: Verify the results, the coverage and the reports
         working-directory: test/fixtures/dotnet/report
         run: |
@@ -947,7 +1225,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           persist-credentials: false
-      # The empty tree of git stands for a base holding nothing, which needs no history in the clone.
+      # Uses the empty tree of git as the base, because it contains no files and needs no history.
       - name: Compare a path with the empty tree
         id: added
         uses: ./actions/git/check-changes
@@ -984,7 +1262,7 @@ jobs:
           [ "$UNCHANGED" = false ]
           [ "$UNREADABLE" = true ]
 
-  # A local run reads the outputs of a called workflow under the id of the job inside it, which the caller shares.
+  # Uses the same id as the job in the called workflow, because a local run reads the outputs with that id.
   git-check:
     name: "Test / Git check reusable workflow"
     uses: ./.github/workflows/reusable-git-check.yml
@@ -1023,14 +1301,15 @@ jobs:
         with:
           publish-command: "false"
           working-directory: test/fixtures/npm/published
-      # A dry run goes through every step of a publication but the upload, which needs no credentials.
+      # Uses a dry run, which does all publication steps except the upload and needs no credentials.
       - name: Publish a package the registry does not have
         id: unpublished
         uses: ./actions/npm/publish
         with:
           publish-command: npm publish --dry-run
           working-directory: test/fixtures/npm/unpublished
-      # GitHub Packages refuses to answer a run with no token about a package it holds, as a local run is, and answers E404 for one it does not.
+      # Tests a run without a token, such as a local run.
+      # Without a token, GitHub Packages refuses to show a package that it has, and gives E404 for a package that it does not have.
       - name: Publish with no credential
         id: no-credential
         uses: ./actions/npm/publish
@@ -1109,9 +1388,9 @@ jobs:
         terraform version
         node -e "require('playwright').chromium.launch().then((browser) => browser.close())"
         [ -f coverage/lcov.info ]
-        # Each script ran once, in that order, the missing ones being skipped.
+        # Checks that each script ran one time in this order, and that the missing scripts were skipped.
         diff <(printf '%s\n' lint format:check typecheck build test:coverage) report/scripts.log
-        # The custom tests see the repository alone, without the workflow parts checked out beside it.
+        # Checks that the workflow parts are not in the workspace when the custom tests run.
         [ ! -e "${GITHUB_WORKSPACE}/workflow-parts" ]
       extra-vars: |
         FIXTURE_VALUE=extra
@@ -1130,7 +1409,7 @@ jobs:
       pnpm-version: "12"
       working-directory: test/fixtures/pnpm
 
-  # Runs where a Sonar server is set in SONAR_HOST_URL, as IstarCI provides a SonarQube locally, and is skipped otherwise.
+  # Runs only when SONAR_HOST_URL gives a Sonar server, for example the local SonarQube of IstarCI.
   test-node-quality-sonar:
     name: "Test / Node.js quality reusable workflow with Sonar"
     if: vars.SONAR_HOST_URL != ''
@@ -1140,13 +1419,13 @@ jobs:
       sonar-host-url: ${{ vars.SONAR_HOST_URL }}
       sonar-organization: ${{ vars.SONAR_ORGANIZATION }}
       sonar-project-key: github-workflow-parts-node-fixture
-      sonar-project-name: GitHub workflow parts Node.js fixture
+      sonar-project-name: github-workflow-parts / nodejs
       test-script: test:coverage
       working-directory: test/fixtures/node
     secrets:
       sonar-token: ${{ secrets.SONAR_TOKEN }}
 
-  # Runs where a Sonar server is set in SONAR_HOST_URL, as IstarCI provides a SonarQube locally, and is skipped otherwise.
+  # Runs only when SONAR_HOST_URL gives a Sonar server, for example the local SonarQube of IstarCI.
   test-sonar-scan-properties:
     name: "Test / Sonar scan action with a sonar-project.properties"
     if: vars.SONAR_HOST_URL != ''
@@ -1157,24 +1436,24 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           persist-credentials: false
-      # As the Node.js quality workflow does with its workflow parts.
+      # Excludes the folder in the same way as the Node.js quality workflow excludes its workflow parts.
       - name: Leave a folder of the fixture out of git
         run: |
           exclude="$(git rev-parse --git-path info/exclude)"
           mkdir -p "$(dirname "$exclude")"
           echo "/test/fixtures/sonar-properties/extra/" >> "$exclude"
-      # No project key nor exclusions given: the file holds them.
+      # Gives no project key and no exclusions, because sonar-project.properties contains them.
       - name: Analyze the fixture
         uses: ./actions/sonar/scan
         env:
-          # The report the scanner sends is kept, for the step below to read which files were indexed.
+          # Keeps the scanner report, so that the next step can read the list of indexed files.
           SONAR_SCANNER_JSON_PARAMS: '{"sonar.scanner.keepReport": "true"}'
         with:
           host-url: ${{ vars.SONAR_HOST_URL }}
           organization: ${{ vars.SONAR_ORGANIZATION }}
           token: ${{ secrets.SONAR_TOKEN }}
           working-directory: test/fixtures/sonar-properties
-      # The token of the run may only send an analysis, so the report the scanner kept tells what it indexed.
+      # Reads the local scanner report, because the token can send an analysis but cannot read it.
       - name: Verify the analysis holds only the file neither the exclusions of the file nor git leave out
         working-directory: test/fixtures/sonar-properties/.scannerwork
         run: |
@@ -1186,7 +1465,7 @@ jobs:
     name: "Test / npm publication reusable workflow, without publishing"
     uses: ./.github/workflows/reusable-npm-publication.yml
     with:
-      # A dry run goes through every step of a publication but the upload, which needs no credentials.
+      # Uses a dry run, which does all publication steps except the upload and needs no credentials.
       publish-command: npm publish --dry-run
       working-directory: test/fixtures/npm/unpublished
 

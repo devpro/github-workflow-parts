@@ -1,0 +1,28 @@
+name: Apply the examples of a Puppet module
+description: |
+  Applies each manifest of the examples folder of a Puppet module two times, with puppet apply, on the runner.
+  Fails when the first run fails, or when the second run changes something, because a module must be idempotent.
+  Runs as the user of the job, without root access, so that the examples must manage only what this user owns.
+  Requires the gems of the module, installed by actions/bundler/setup, with openvox in the Gemfile.
+  Linux runners (for example ubuntu-latest or a container job) and Windows runners with Ruby (for example windows-2025).
+
+inputs:
+  working-directory:
+    description: Folder of the module, with its metadata.json and a Rakefile that requires voxpupuli/test/rake
+    required: false
+    default: "."
+  examples:
+    description: Folder of the manifests to apply, relative to the working directory
+    required: false
+    default: "examples"
+
+runs:
+  using: "composite"
+  steps:
+    - name: Apply the examples
+      shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      env:
+        INPUT_EXAMPLES: ${{ inputs.examples }}
+      run: |
+        "${GITHUB_ACTION_PATH}/apply_examples.sh"
