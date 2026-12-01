@@ -17,7 +17,8 @@ else
   mongosh_archive="mongosh-${INPUT_MONGOSH_VERSION}-linux-x64.tgz"
   mongosh_sha256="$INPUT_MONGOSH_SHA256"
 fi
-port="$INPUT_PORT"
+# uses the default port also when the input is empty, because a reusable workflow passes its own input, empty when unset
+port="${INPUT_PORT:-27017}"
 replica_set="$INPUT_REPLICA_SET"
 
 # Downloads to a new directory, because the repository can contain a file or a directory with the name of an archive.

@@ -26,7 +26,7 @@ inputs:
     required: false
     default: "47ce1c6b6aa22c58118416f6423237093bf67886b56998fae4dd8430b369b667"  # 2.14.3
   port:
-    description: Port of the server
+    description: Port of the server, 27017 when empty
     required: false
     default: "27017"
   replica-set:

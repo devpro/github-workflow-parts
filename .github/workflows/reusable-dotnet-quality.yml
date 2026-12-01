@@ -35,11 +35,18 @@ on:
         default: false
       mongodb-enabled:
         description: >-
-          Start a local MongoDB server on 127.0.0.1:27017 before build and test, with mongosh on the path.
+          Start a local MongoDB server on 127.0.0.1 before build and test, with mongosh on the path.
           Uses the single-node replica set rs0, because transactions require a replica set.
         type: boolean
         required: false
         default: false
+      mongodb-port:
+        description: >-
+          Port of the MongoDB server when mongodb-enabled is true.
+          Uses 27017 when empty, so that a caller can pass a variable that is not set everywhere.
+        type: string
+        required: false
+        default: ""
       mongodb-version:
         description: >-
           Version of the MongoDB server (for example an 8.0 version) when mongodb-enabled is true.
@@ -188,6 +195,7 @@ jobs:
         with:
           replica-set: rs0
           mongodb-version: ${{ inputs.mongodb-version }}
+          port: ${{ inputs.mongodb-port }}
       - name: Run optional custom commands
         if: ${{ inputs.custom-commands != '' }}
         env:
