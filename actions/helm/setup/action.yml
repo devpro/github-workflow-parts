@@ -25,8 +25,8 @@ runs:
         BASE_URL="https://get.helm.sh"
 
         echo "Downloading Helm binary and checksum..."
-        curl -fsSL -O "${BASE_URL}/${HELM_TAR}"
-        curl -fsSL -O "${BASE_URL}/${HELM_TAR}.sha256sum"
+        curl -fsSL --retry 3 --retry-all-errors -O "${BASE_URL}/${HELM_TAR}"
+        curl -fsSL --retry 3 --retry-all-errors -O "${BASE_URL}/${HELM_TAR}.sha256sum"
 
         echo "Verifying checksum..."
         if sha256sum --check --status "${HELM_TAR}.sha256sum"; then

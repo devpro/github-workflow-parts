@@ -24,9 +24,9 @@ replica_set="$INPUT_REPLICA_SET"
 cd "$(mktemp -d)"
 
 echo "Downloading MongoDB server and mongosh..."
-curl -fsSL -O "https://fastdl.mongodb.org/linux/${mongodb_archive}"
-curl -fsSL -O "https://fastdl.mongodb.org/linux/${mongodb_archive}.sha256"
-curl -fsSL -O "https://github.com/mongodb-js/mongosh/releases/download/v${INPUT_MONGOSH_VERSION}/${mongosh_archive}"
+curl -fsSL --retry 3 --retry-all-errors -O "https://fastdl.mongodb.org/linux/${mongodb_archive}"
+curl -fsSL --retry 3 --retry-all-errors -O "https://fastdl.mongodb.org/linux/${mongodb_archive}.sha256"
+curl -fsSL --retry 3 --retry-all-errors -O "https://github.com/mongodb-js/mongosh/releases/download/v${INPUT_MONGOSH_VERSION}/${mongosh_archive}"
 
 echo "Verifying checksums..."
 if ! sha256sum --check --status "${mongodb_archive}.sha256"; then

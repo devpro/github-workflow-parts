@@ -24,8 +24,8 @@ runs:
         BASE_URL="https://github.com/terraform-linters/tflint/releases/download/${TFLINT_VERSION}"
 
         echo "Downloading TFLint binary and checksums..."
-        curl -fsSL -O "${BASE_URL}/${TFLINT_ZIP}"
-        curl -fsSL -O "${BASE_URL}/checksums.txt"
+        curl -fsSL --retry 3 --retry-all-errors -O "${BASE_URL}/${TFLINT_ZIP}"
+        curl -fsSL --retry 3 --retry-all-errors -O "${BASE_URL}/checksums.txt"
 
         echo "Verifying checksum..."
         if grep " ${TFLINT_ZIP}$" checksums.txt | sha256sum --check --status; then

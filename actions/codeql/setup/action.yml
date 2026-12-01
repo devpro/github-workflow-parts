@@ -22,8 +22,8 @@ runs:
         # Downloads to a new directory, because the repository can contain a file or a directory with the name of the bundle.
         cd "$(mktemp -d)"
         BASE_URL="https://github.com/github/codeql-action/releases/download/codeql-bundle-v${CODEQL_VERSION}"
-        curl -fsSL -O "${BASE_URL}/${CODEQL_BUNDLE}"
-        curl -fsSL -O "${BASE_URL}/${CODEQL_BUNDLE}.checksum.txt"
+        curl -fsSL --retry 3 --retry-all-errors -O "${BASE_URL}/${CODEQL_BUNDLE}"
+        curl -fsSL --retry 3 --retry-all-errors -O "${BASE_URL}/${CODEQL_BUNDLE}.checksum.txt"
         sha256sum --check --status "${CODEQL_BUNDLE}.checksum.txt"
         # Keeps the full codeql directory, because the CLI looks for its query packs in that directory.
         rm -rf "${RUNNER_TEMP}/codeql"

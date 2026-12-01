@@ -13,8 +13,8 @@ base_url="https://releases.hashicorp.com/terraform/${INPUT_TERRAFORM_VERSION}"
 # Downloads to a new directory, because the repository can contain a file or a directory with the name of the binary.
 cd "$(mktemp -d)"
 echo "Downloading Terraform binary and checksums..."
-curl -fsSL -O "${base_url}/${zip}"
-curl -fsSL -O "${base_url}/${sums}"
+curl -fsSL --retry 3 --retry-all-errors -O "${base_url}/${zip}"
+curl -fsSL --retry 3 --retry-all-errors -O "${base_url}/${sums}"
 
 echo "Verifying checksum..."
 if ! grep " ${zip}$" "$sums" | sha256sum --check --status; then

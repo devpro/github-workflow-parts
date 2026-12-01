@@ -16,7 +16,7 @@ fi
 
 # Downloads to a new directory, because the repository can contain a file or a directory with the name of the binary.
 cd "$(mktemp -d)"
-curl -fsSL -O "https://github.com/halkeye/helm-repo-html/releases/download/${INPUT_HELM_REPO_HTML_VERSION}/${tarball}"
+curl -fsSL --retry 3 --retry-all-errors -O "https://github.com/halkeye/helm-repo-html/releases/download/${INPUT_HELM_REPO_HTML_VERSION}/${tarball}"
 if ! echo "${sha256}  ${tarball}" | sha256sum --check --status; then
   echo "::error::Checksum verification failed for ${tarball}"
   exit 1

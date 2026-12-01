@@ -22,8 +22,8 @@ runs:
         # Downloads to a new directory, because the repository can contain a file or a directory with the name of the binary.
         cd "$(mktemp -d)"
         BASE_URL="https://github.com/yannh/kubeconform/releases/download/${KUBECONFORM_VERSION}"
-        curl -fsSL -O "${BASE_URL}/${KUBECONFORM_TARBALL}"
-        curl -fsSL -O "${BASE_URL}/CHECKSUMS"
+        curl -fsSL --retry 3 --retry-all-errors -O "${BASE_URL}/${KUBECONFORM_TARBALL}"
+        curl -fsSL --retry 3 --retry-all-errors -O "${BASE_URL}/CHECKSUMS"
         grep " ${KUBECONFORM_TARBALL}$" CHECKSUMS | sha256sum --check --status
         tar -xzf "${KUBECONFORM_TARBALL}" kubeconform
         # Installs in a directory that the job owns, so that a hosted runner or a container needs no root access and no sudo.

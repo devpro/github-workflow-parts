@@ -24,8 +24,8 @@ runs:
         BASE_URL="https://github.com/goreleaser/goreleaser/releases/download/v${GORELEASER_VERSION}"
 
         echo "Downloading GoReleaser binary and checksums..."
-        curl -fsSL -O "${BASE_URL}/${GORELEASER_TARBALL}"
-        curl -fsSL -O "${BASE_URL}/checksums.txt"
+        curl -fsSL --retry 3 --retry-all-errors -O "${BASE_URL}/${GORELEASER_TARBALL}"
+        curl -fsSL --retry 3 --retry-all-errors -O "${BASE_URL}/checksums.txt"
 
         echo "Verifying checksum..."
         if grep " ${GORELEASER_TARBALL}$" checksums.txt | sha256sum --check --status; then

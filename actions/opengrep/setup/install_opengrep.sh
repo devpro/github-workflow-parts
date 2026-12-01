@@ -16,7 +16,7 @@ fi
 
 # Downloads to a new directory, because the repository can contain a file or a directory with the name of the binary.
 cd "$(mktemp -d)"
-curl -fsSL -O "https://github.com/opengrep/opengrep/releases/download/${INPUT_OPENGREP_VERSION}/${binary}"
+curl -fsSL --retry 3 --retry-all-errors -O "https://github.com/opengrep/opengrep/releases/download/${INPUT_OPENGREP_VERSION}/${binary}"
 if ! echo "${sha256}  ${binary}" | sha256sum --check --status; then
   echo "::error::Checksum verification failed for ${binary}"
   exit 1

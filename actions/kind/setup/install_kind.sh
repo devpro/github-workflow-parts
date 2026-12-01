@@ -11,15 +11,15 @@ kubectl_url="https://dl.k8s.io/release/${INPUT_KUBECTL_VERSION}/bin/linux/${arch
 
 # Downloads to a new directory, because the repository can contain a file or a directory with the name of the binary.
 cd "$(mktemp -d)"
-curl -fsSL -O "https://github.com/kubernetes-sigs/kind/releases/download/${INPUT_KIND_VERSION}/${kind_binary}"
-curl -fsSL -O "https://github.com/kubernetes-sigs/kind/releases/download/${INPUT_KIND_VERSION}/${kind_binary}.sha256sum"
+curl -fsSL --retry 3 --retry-all-errors -O "https://github.com/kubernetes-sigs/kind/releases/download/${INPUT_KIND_VERSION}/${kind_binary}"
+curl -fsSL --retry 3 --retry-all-errors -O "https://github.com/kubernetes-sigs/kind/releases/download/${INPUT_KIND_VERSION}/${kind_binary}.sha256sum"
 if ! sha256sum --check --status "${kind_binary}.sha256sum"; then
   echo "::error::Checksum verification failed for ${kind_binary}"
   exit 1
 fi
-curl -fsSL -O "$kubectl_url"
+curl -fsSL --retry 3 --retry-all-errors -O "$kubectl_url"
 # Adds the file name, because the checksum file of kubectl contains only the hash.
-kubectl_sha256="$(curl -fsSL "${kubectl_url}.sha256")"
+kubectl_sha256="$(curl -fsSL --retry 3 --retry-all-errors "${kubectl_url}.sha256")"
 if ! echo "${kubectl_sha256}  kubectl" | sha256sum --check --status; then
   echo "::error::Checksum verification failed for kubectl"
   exit 1

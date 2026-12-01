@@ -13,8 +13,8 @@ base_url="https://github.com/sigstore/cosign/releases/download/${INPUT_COSIGN_VE
 # Downloads to a new directory, because the repository can contain a file or a directory with the name of the binary.
 cd "$(mktemp -d)"
 echo "Downloading Cosign binary and checksums..."
-curl -fsSL -O "${base_url}/${binary}"
-curl -fsSL -O "${base_url}/${sums}"
+curl -fsSL --retry 3 --retry-all-errors -O "${base_url}/${binary}"
+curl -fsSL --retry 3 --retry-all-errors -O "${base_url}/${sums}"
 
 echo "Verifying checksum..."
 if ! grep " ${binary}$" "$sums" | sha256sum --check --status; then

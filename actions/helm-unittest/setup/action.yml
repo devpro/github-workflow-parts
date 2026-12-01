@@ -23,8 +23,8 @@ runs:
         cd "$(mktemp -d)"
         BASE_URL="https://github.com/helm-unittest/helm-unittest/releases/download/v${HELM_UNITTEST_VERSION}"
         archive="helm-unittest-${HELM_UNITTEST_PLATFORM}-${HELM_UNITTEST_VERSION}.tgz"
-        curl -fsSL -O "${BASE_URL}/${archive}"
-        curl -fsSL -O "${BASE_URL}/helm-unittest-checksum.sha"
+        curl -fsSL --retry 3 --retry-all-errors -O "${BASE_URL}/${archive}"
+        curl -fsSL --retry 3 --retry-all-errors -O "${BASE_URL}/helm-unittest-checksum.sha"
         # Looks for ./_dist/<archive>, because the checksum file contains the build path of each archive.
         checksum="$(grep "/${archive}$" helm-unittest-checksum.sha | cut -d ' ' -f 1)"
         echo "${checksum}  ${archive}" | sha256sum --check --status

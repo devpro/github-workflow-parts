@@ -54,8 +54,8 @@ runs:
         BASE_URL="https://github.com/fossas/fossa-cli/releases/download/v${FOSSA_VERSION}"
 
         echo "Downloading FOSSA CLI binary and checksum..."
-        curl -fsSL -O "${BASE_URL}/${FOSSA_TARBALL}"
-        curl -fsSL -O "${BASE_URL}/${FOSSA_TARBALL}.sha256"
+        curl -fsSL --retry 3 --retry-all-errors -O "${BASE_URL}/${FOSSA_TARBALL}"
+        curl -fsSL --retry 3 --retry-all-errors -O "${BASE_URL}/${FOSSA_TARBALL}.sha256"
 
         echo "Verifying checksum..."
         # Reads only the first word, because the checksum file can have the file name after the hash.

@@ -119,6 +119,17 @@ runs:
         fi
         echo "Pushed ${IMAGE_REPOSITORY}:${IMAGE_TAG}@${digest}"
         echo "digest=$digest" >> "$GITHUB_OUTPUT"
+    # Starts the Docker service when it is stopped, because on a hosted Windows runner it sometimes fails to start at boot.
+    # Does nothing without a docker service, for example in a container that uses the engine of its host.
+    - name: Start Docker service
+      if: ${{ inputs.platforms == 'windows/amd64' }}
+      shell: pwsh
+      run: |
+        $service = Get-Service -Name docker -ErrorAction SilentlyContinue
+        if ($service -and $service.Status -ne 'Running') {
+          Write-Output "Starting the Docker service, which is $($service.Status)"
+          Start-Service -Name docker
+        }
     # Uses the classic builder, because the Windows engine has no BuildKit.
     # This builder can build only for the platform of the engine.
     - name: Build and push Windows container image

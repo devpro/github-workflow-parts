@@ -13,8 +13,8 @@ base_url="https://github.com/go-task/task/releases/download/${INPUT_TASK_VERSION
 # Downloads to a new directory, because the repository can contain a file or a directory with the name of the binary.
 cd "$(mktemp -d)"
 echo "Downloading Task binary and checksums..."
-curl -fsSL -O "${base_url}/${tarball}"
-curl -fsSL -O "${base_url}/${sums}"
+curl -fsSL --retry 3 --retry-all-errors -O "${base_url}/${tarball}"
+curl -fsSL --retry 3 --retry-all-errors -O "${base_url}/${sums}"
 
 echo "Verifying checksum..."
 if ! grep " ${tarball}$" "$sums" | sha256sum --check --status; then

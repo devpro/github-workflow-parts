@@ -56,8 +56,8 @@ runs:
         BASE_URL="https://github.com/anchore/syft/releases/download/v${SYFT_VERSION}"
 
         echo "Downloading Syft binary and checksums..."
-        curl -fsSL -O "${BASE_URL}/${SYFT_ARCHIVE}"
-        curl -fsSL -O "${BASE_URL}/${SYFT_CHECKSUMS}"
+        curl -fsSL --retry 3 --retry-all-errors -O "${BASE_URL}/${SYFT_ARCHIVE}"
+        curl -fsSL --retry 3 --retry-all-errors -O "${BASE_URL}/${SYFT_CHECKSUMS}"
 
         echo "Verifying checksum..."
         if grep " ${SYFT_ARCHIVE}$" "${SYFT_CHECKSUMS}" | sha256sum --check --status; then

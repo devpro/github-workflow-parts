@@ -72,7 +72,7 @@ runs:
         # Downloads to a new directory, because the repository can contain a file or a directory with the name of the archive.
         cd "$(mktemp -d)"
         archive="sonar-scanner-cli-${SCANNER_VERSION}-${SCANNER_PLATFORM}.zip"
-        curl -fsSL -O "https://binaries.sonarsource.com/Distribution/sonar-scanner-cli/${archive}"
+        curl -fsSL --retry 3 --retry-all-errors -O "https://binaries.sonarsource.com/Distribution/sonar-scanner-cli/${archive}"
         echo "${SCANNER_SHA256}  ${archive}" | sha256sum --check --status
         if command -v unzip > /dev/null; then
           unzip -q "$archive"
