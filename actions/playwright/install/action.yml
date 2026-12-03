@@ -1,6 +1,6 @@
 name: Install Playwright browsers
 description: |
-  Installs the browsers for the Playwright version of the project, and their system packages on a hosted runner.
+  Installs the browsers for the Playwright version of the project, and their system packages on a hosted runner if the runner lacks them.
   Run it after the dependencies are installed (npm ci), because the browsers must match the Playwright version.
   System packages need root access: a hosted runner uses sudo, and the image of a container job must already contain them.
 
@@ -17,15 +17,6 @@ inputs:
 runs:
   using: "composite"
   steps:
-    - name: Install the system packages of the browsers
-      if: runner.environment == 'github-hosted'
-      shell: bash
-      working-directory: ${{ inputs.working-directory }}
-      env:
-        BROWSERS: ${{ inputs.browsers }}
-      run: |
-        read -ra browser_list <<< "$BROWSERS"
-        npx --no-install playwright install-deps "${browser_list[@]}"
     - name: Install the browsers
       shell: bash
       working-directory: ${{ inputs.working-directory }}
@@ -34,3 +25,48 @@ runs:
       run: |
         read -ra browser_list <<< "$BROWSERS"
         npx --no-install playwright install "${browser_list[@]}"
+    - name: Find the missing system libraries
+      id: libraries
+      shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      env:
+        BROWSERS: ${{ inputs.browsers }}
+        RUNNER_KIND: ${{ runner.environment }}
+      run: |
+        read -ra browser_list <<< "$BROWSERS"
+        missing=()
+        for browser in "${browser_list[@]}"; do
+          case "$browser" in
+            chromium | chromium-headless-shell)
+              # uses ldd, because the check of Playwright reads chrome-linux and Chrome for Testing unpacks to chrome-linux64
+              while read -r location; do
+                for file in "$location"/*/*; do
+                  [ -f "$file" ] && [ "$(head -c 4 "$file" | tr -d '\0')" = $'\x7fELF' ] || continue
+                  while read -r library; do missing+=("$library"); done < <(ldd "$file" | awk '/not found/ { print $1 }')
+                done
+              done < <(npx --no-install playwright install --dry-run "$browser" | awk '/Install location:/ { print $3 }')
+              ;;
+            *)
+              # keeps the system packages for other browsers, which load libraries this check does not see
+              missing+=("unchecked:$browser")
+              ;;
+          esac
+        done
+        list=$(printf '%s\n' "${missing[@]}" | sort -u | xargs)
+        echo "missing=$list" >> "$GITHUB_OUTPUT"
+        if [ -z "$list" ]; then
+          echo "The runner has every system library of the browsers."
+        elif [ "$RUNNER_KIND" = "github-hosted" ]; then
+          echo "The runner lacks system libraries of the browsers: $list"
+        else
+          echo "::warning::The runner lacks system libraries of the browsers, add them to its image: $list"
+        fi
+    - name: Install the system packages of the browsers
+      if: runner.environment == 'github-hosted' && steps.libraries.outputs.missing != ''
+      shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      env:
+        BROWSERS: ${{ inputs.browsers }}
+      run: |
+        read -ra browser_list <<< "$BROWSERS"
+        npx --no-install playwright install-deps "${browser_list[@]}"
