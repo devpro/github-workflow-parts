@@ -10,7 +10,7 @@ runner:
     test-go-lint-govulncheck-scan: registry.suse.com/bci/golang:1.27
     test-bundler-setup: ghcr.io/devpro/ubuntu-ruby:latest
     "test-puppet-*": ghcr.io/devpro/ubuntu-ruby:latest
-  docker: ["test-container-scan-on-base*", "test-cosign-sign*", "test-container-build-push*"]
+  isolatedDocker: ["test-container-scan-on-base*", "test-cosign-sign*", "test-container-build-push*"]
   sonarqube:
     gate: true
     profile: Sonar way comprehensive
