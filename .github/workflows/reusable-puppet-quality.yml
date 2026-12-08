@@ -95,6 +95,9 @@ jobs:
         runner: >-
           ${{ fromJSON(inputs.windows-runner == '' && format('["{0}"]', inputs.operating-system)
           || format('["{0}","{1}"]', inputs.operating-system, inputs.windows-runner)) }}
+    # grants only read access to the repository, so that a caller that grants more does not give it to the steps of this job
+    permissions:
+      contents: read
     runs-on: ${{ matrix.runner }}
     timeout-minutes: ${{ inputs.timeout-minutes }}
     steps:

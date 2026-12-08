@@ -32,6 +32,9 @@ runs:
     # Finds Visual Studio with vswhere, as Microsoft recommends, because Visual Studio is not on the PATH of the runner.
     - name: Find MSBuild and VSTest
       shell: pwsh
+      env:
+        # stops the usage data that PowerShell sends to Microsoft at each start
+        POWERSHELL_TELEMETRY_OPTOUT: "1"
       run: |
         $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
         $msbuild = & $vswhere -latest -products * -requires Microsoft.Component.MSBuild -find 'MSBuild\**\Bin\MSBuild.exe' | Select-Object -First 1
@@ -50,6 +53,7 @@ runs:
       shell: pwsh
       working-directory: ${{ inputs.working-directory }}
       env:
+        POWERSHELL_TELEMETRY_OPTOUT: "1"
         SOLUTION: ${{ inputs.solution }}
         CONFIGURATION: ${{ inputs.configuration }}
       run: |
@@ -60,6 +64,7 @@ runs:
       shell: pwsh
       working-directory: ${{ inputs.working-directory }}
       env:
+        POWERSHELL_TELEMETRY_OPTOUT: "1"
         CONFIGURATION: ${{ inputs.configuration }}
         TEST_ASSEMBLY_FILTER: ${{ inputs.test-assembly-filter }}
       run: |

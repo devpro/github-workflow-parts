@@ -8,6 +8,7 @@ name: Reusable - Container publication
 #     id-token: write
 #     contents: read
 #   ```
+#   Also requires "attestations: write" when attest-provenance is true, and "packages: write" for an image on ghcr.io.
 
 on:
   workflow_call:
@@ -40,6 +41,13 @@ on:
         default: ""
       create-latest:
         description: Also create the latest tag
+        type: boolean
+        required: false
+        default: false
+      attest-provenance:
+        description: >-
+          Attests the build provenance of the image with GitHub (SLSA), and pushes the attestation to the registry next to the image.
+          Requires the "attestations: write" and "id-token: write" permissions.
         type: boolean
         required: false
         default: false
@@ -316,6 +324,8 @@ jobs:
         if: ${{ inputs.push }}
         shell: pwsh
         env:
+          # stops the usage data that PowerShell sends to Microsoft at each start
+          POWERSHELL_TELEMETRY_OPTOUT: "1"
           REGISTRY: ${{ inputs.container-registry }}
           REGISTRY_USERNAME: ${{ secrets.container-registry-username }}
           REGISTRY_PASSWORD: ${{ secrets.container-registry-password }}
@@ -394,6 +404,23 @@ jobs:
           image-name: ${{ inputs.image-name }}
           image-path: ${{ inputs.image-path }}
           image-tag: ${{ inputs.image-tag }}
+      # reads the digest from the registry, because the image of several platforms gets its digest when the tag step creates its index
+      - name: Read the image digest
+        id: digest
+        if: ${{ inputs.attest-provenance }}
+        run: |
+          digest="$(docker buildx imagetools inspect "$IMAGE_REF" --format '{{json .Manifest}}' | jq -r .digest)"
+          echo "Digest ${digest}"
+          echo "digest=${digest}" >> "$GITHUB_OUTPUT"
+      # creates no storage record, so that the caller needs no "artifact-metadata: write" permission
+      - name: Attest the build provenance of the image
+        if: ${{ inputs.attest-provenance }}
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6  # v4.2.2
+        with:
+          subject-name: ${{ env.IMAGE_REPOSITORY }}
+          subject-digest: ${{ steps.digest.outputs.digest }}
+          push-to-registry: true
+          create-storage-record: false
 
 env:
   IMAGE_REPOSITORY: ${{ inputs.image-path }}/${{ inputs.image-name }}

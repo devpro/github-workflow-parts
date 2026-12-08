@@ -46,6 +46,8 @@ tar xzf "$mongosh_archive" --strip-components=2 -C "${RUNNER_TEMP}/bin" --wildca
 echo "${RUNNER_TEMP}/bin" >> "$GITHUB_PATH"
 export PATH="${RUNNER_TEMP}/bin:$PATH"
 rm -f "$mongodb_archive" "${mongodb_archive}.sha256" "$mongosh_archive"
+# stops the usage data that mongosh sends to MongoDB, before its first start, and keeps the setting in the home folder for the later steps
+mongosh --nodb --quiet --eval "disableTelemetry()"
 
 # Starts the server with --fork, because a container has no systemd.
 log="${RUNNER_TEMP}/mongodb/mongod.log"

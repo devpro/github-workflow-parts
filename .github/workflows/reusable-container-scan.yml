@@ -15,6 +15,13 @@ on:
         type: string
         required: false
         default: ""
+      definition-scan:
+        description: >-
+          Scans the image definition for misconfigurations with Trivy, such as a container that runs as root.
+          Fails on the severities of the severity input, and reads the same ignore file.
+        type: boolean
+        required: false
+        default: true
       image-definition:
         description: Path to the container definition file (Dockerfile, Containerfile)
         type: string
@@ -76,6 +83,9 @@ on:
 jobs:
   container-scan:
     name: ${{ inputs.job-name }}
+    # grants only read access to the repository, so that a caller that grants more does not give it to the steps of this job
+    permissions:
+      contents: read
     runs-on: ${{ inputs.operating-system }}
     timeout-minutes: ${{ inputs.timeout-minutes }}
     defaults:
@@ -94,6 +104,28 @@ jobs:
           ref: ${{ github.repository == 'devpro/github-workflow-parts' && github.sha || inputs.workflow-parts-version }}
           path: workflow-parts
           persist-credentials: false
+      # copies the definition into a folder of its own, because Trivy scans every file of a folder,
+      # and the workspace also holds the workflow parts and their test definitions
+      - name: Copy the image definition
+        id: definition
+        if: inputs.definition-scan
+        run: |
+          folder="$(mktemp -d)"
+          cp "$IMAGE_DEFINITION" "${folder}/Dockerfile"
+          echo "folder=${folder}" >> "$GITHUB_OUTPUT"
+        shell: bash
+        env:
+          IMAGE_DEFINITION: ${{ inputs.image-definition }}
+      - name: Scan the image definition with Trivy
+        if: inputs.definition-scan
+        uses: ./workflow-parts/actions/trivy/scan
+        with:
+          scan-type: config
+          target: ${{ steps.definition.outputs.folder }}
+          format: table
+          exit-code: "1"
+          ignore-file: ${{ (inputs.trivy-ignore-file != '.trivyignore.yaml' || hashFiles('.trivyignore.yaml') != '') && inputs.trivy-ignore-file || '' }}
+          severity: ${{ inputs.severity }}
       # Builds without cache, so that the scan checks the result of a clean build.
       # A runner that keeps its Docker data can have an old base image or an old `apt-get upgrade` layer.
       # These can contain package versions that already have a fix.

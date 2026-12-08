@@ -18,6 +18,9 @@ The steps that check the code run in `source/`, so that a tool that reads every 
 The actions of the catalog are called as `./workflow-parts/actions/...`, from the root of the workspace.
 `reusable-puppet-quality.yml` follows this layout, and the other workflows still clone the caller repository at the root.
 
+An action that installs or runs a tool turns off the telemetry of that tool.
+A setup action writes the setting to `GITHUB_ENV`, so that the later steps of the job also send no usage data.
+
 ## Run the static checks
 
 `test/run_static_checks.sh` runs actionlint, shellcheck on the scripts of the composite actions and on the `.sh` files, and the conventions of `test/check_workflow_parts.mjs`.
@@ -36,3 +39,5 @@ A script reads the architecture from `RUNNER_ARCH`, so that a test passes only t
 
 `scripts/check_updates.sh` lists the pinned GitHub Actions, tools, Python and npm packages and locked Terraform providers that have a newer stable release upstream.
 A new version input needs its source in `SOURCES` of that script, which reports it as unknown otherwise.
+It holds back a release younger than 7 days, and `MIN_RELEASE_AGE_DAYS` changes this delay.
+A release can be compromised with a checksum file that matches it, and such a release is usually found and removed within days.

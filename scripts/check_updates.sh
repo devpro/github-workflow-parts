@@ -3,9 +3,13 @@
 # Reads the current versions from the repository, so that the script stays correct after each update.
 # Contains only the location of the releases.
 # Exits with 1 when an update is available, or when a release or its source is unknown.
+# holds back a release younger than MIN_RELEASE_AGE_DAYS (7 by default), and does not count it as an update,
+# because a compromised release is usually found and removed within days, and its checksum file matches its binary
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
+
+MIN_RELEASE_AGE_DAYS=${MIN_RELEASE_AGE_DAYS:-7}
 
 # Gives the source of the latest release for each version input.
 # A GitHub source is owner/repo, then the tag prefix if the tags have one.
@@ -44,6 +48,9 @@ declare -A SOURCES=(
   [yamale-version]="pypi yamale"
   [yamllint-version]="pypi yamllint"
   [actionlint-version]="github rhysd/actionlint"
+  [gitleaks-version]="github gitleaks/gitleaks"
+  [scorecard-version]="github ossf/scorecard"
+  [zizmor-version]="github zizmorcore/zizmor"
   [bundler-version]="rubygems bundler"
   [ruby-version]="rubyinstaller"
 )
@@ -94,14 +101,35 @@ latest() {
   esac
 }
 
+# gives the publication date of a release, and nothing for a source that has no date, so that its release is never held back
+release_date() {
+  local version=$1 kind=$2; shift 2
+  case "$kind" in
+    github) curl -fsSL "https://api.github.com/repos/$1/releases/tags/${2:-}${version}" | jq -r '.published_at // empty' ;;
+    nuget) curl -fsSL --compressed "https://api.nuget.org/v3/registration5-gz-semver2/$1/${version}.json" | jq -r '.published // empty' ;;
+    npm) curl -fsSL "https://registry.npmjs.org/$1" | jq -r --arg v "$version" '.time[$v] // empty' ;;
+    pypi) curl -fsSL "https://pypi.org/pypi/$1/${version}/json" | jq -r '.urls[0].upload_time_iso_8601 // empty' ;;
+    rubygems) curl -fsSL "https://rubygems.org/api/v1/versions/$1.json" | jq -r --arg v "$version" '[.[] | select(.number == $v)][0].created_at // empty' ;;
+  esac
+}
+
 status=0
 
 report() {
-  local name=$1 current=$2 found=$3 where=$4
+  local name=$1 current=$2 found=$3 where=$4 source=$5 released age
   if [[ -z "$found" ]]; then
     printf '%-28s %-16s %-16s %s\n' "$name" "$current" "NOT FOUND" "$where"
     status=1
   elif is_newer "$current" "$found"; then
+    # shellcheck disable=SC2086 # Splits the source into its kind and arguments on purpose.
+    released=$(release_date "$found" $source || true)
+    if [[ -n "$released" ]]; then
+      age=$(( ($(date +%s) - $(date -d "$released" +%s)) / 86400 ))
+      if (( age < MIN_RELEASE_AGE_DAYS )); then
+        printf '%-28s %-16s %-16s %s (released %s days ago, held back)\n' "$name" "$current" "$found" "$where" "$age"
+        return
+      fi
+    fi
     printf '%-28s %-16s %-16s %s\n' "$name" "$current" "$found" "$where"
     status=1
   fi
@@ -131,6 +159,8 @@ pins() {
     | sed -E 's/^([^:]+):npx --yes (.+)@([^@]+)$/npm:\2 \3 \1/'
   grep -HoE 'shellcheck_version="[^"]+"' .github/workflows/reusable-*.yml \
     | sed -E 's/^([^:]+):shellcheck_version="([^"]+)"/shellcheck-version \2 \1/'
+  grep -HoE 'zizmor_version="[^"]+"' .github/workflows/reusable-*.yml \
+    | sed -E 's/^([^:]+):zizmor_version="([^"]+)"/zizmor-version \2 \1/'
   sed -nE 's/^ACTIONLINT_VERSION=(.*)/actionlint-version \1 test\/run_static_checks.sh/p' test/run_static_checks.sh
   sed -nE 's/^SHELLCHECK_VERSION=(.*)/shellcheck-version \1 test\/run_static_checks.sh/p' test/run_static_checks.sh
   jq -r '.dependencies // {} | to_entries[] | "npm:\(.key) \(.value) test/package.json"' test/package.json
@@ -179,13 +209,13 @@ while read -r name current file; do
   fi
   [[ "$source" == skip ]] && continue
   # shellcheck disable=SC2086 # Splits the source into its kind and arguments on purpose.
-  report "$name" "$current" "$(latest "$current" $source || true)" "$file"
+  report "$name" "$current" "$(latest "$current" $source || true)" "$file" "$source"
 done < <(pins)
 
 # Checks the GitHub Actions that are pinned by SHA, with the version from the comment at the end of the line.
 while read -r action version; do
   repo=$(cut -d/ -f1-2 <<< "$action")
-  report "$action" "$version" "$(latest_github "$version" "$repo" || true)" "uses"
+  report "$action" "$version" "$(latest_github "$version" "$repo" || true)" "uses" "github ${repo}"
 done < <(grep -rhoE 'uses: [A-Za-z0-9_.-]+/[A-Za-z0-9_./-]+@[0-9a-f]{40} +# v?[0-9.]+' .github actions \
   | sed -E 's/uses: ([^@]+)@[0-9a-f]+ +# (.*)/\1 \2/' | sort -u)
 

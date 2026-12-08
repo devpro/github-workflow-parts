@@ -8,7 +8,7 @@ inputs:
   goreleaser-version:
     description: Version of GoReleaser to install (check latest from https://github.com/goreleaser/goreleaser/releases)
     required: false
-    default: "2.20.3"
+    default: "2.20.5"
 
 runs:
   using: "composite"

@@ -136,6 +136,9 @@ on:
 jobs:
   dotnet-quality:
     name: ${{ inputs.job-name }}
+    # grants only read access to the repository, so that a caller that grants more does not give it to the steps of this job
+    permissions:
+      contents: read
     runs-on: ${{ inputs.operating-system }}
     timeout-minutes: ${{ inputs.timeout-minutes }}
     defaults:

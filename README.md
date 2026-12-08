@@ -25,7 +25,7 @@ Containers:
 
 Git:
 
-- [Tell what changed, the version and the branch slug, for the jobs that follow](.github/workflows/reusable-git-check.yml)
+- [Tell what changed, the version and the branch slug, for the jobs that follow, and optionally scan for secrets, review the dependencies and grade with Scorecard](.github/workflows/reusable-git-check.yml)
 
 GitHub Pages:
 
@@ -35,7 +35,7 @@ Helm:
 
 - [Publish the new chart versions as GitHub releases and a chart repository on GitHub Pages](.github/workflows/reusable-helm-publication.yml)
 
-Markup (Markdown, YAML, shell scripts):
+Markup (Markdown, YAML, shell scripts, GitHub workflows and actions):
 
 - [Ensure the quality of the content](.github/workflows/reusable-markup-lint.yml)
 
@@ -137,6 +137,8 @@ Code scanning:
 
 - [Setup CodeQL](actions/codeql/setup/action.yml)
 - [Setup Opengrep](actions/opengrep/setup/action.yml)
+- [Check the security practices with OpenSSF Scorecard](actions/scorecard/check/action.yml)
+- [Scan the commits for secrets with gitleaks](actions/gitleaks/scan/action.yml)
 
 Sonar:
 

@@ -1,0 +1,56 @@
+name: Check with OpenSSF Scorecard
+description: |
+  Installs OpenSSF Scorecard by downloading the official binary from its GitHub release and verifying its SHA256 checksum.
+  Grades the security practices of the files of the current commit, with the checks of Scorecard that need no GitHub API, and needs no token.
+  Grades only the files that git tracks, so that a folder in the workspace, such as the workflow parts or node_modules, is not graded.
+  Fails when the aggregate score is below the minimum score.
+  Linux x64 or arm64 runners only (for example ubuntu-latest or ubuntu-24.04-arm).
+
+inputs:
+  scorecard-version:
+    description: Version of Scorecard to install, without the v prefix (check latest from https://github.com/ossf/scorecard/releases)
+    required: false
+    default: "5.7.0"
+  min-score:
+    description: Lowest aggregate score that passes, from 0 to 10
+    required: true
+  checks:
+    description: >-
+      Checks to run, separated by commas.
+      The default leaves out Dependency-Update-Tool, Fuzzing, Packaging and SAST,
+      because they look for given services and GitHub Actions, such as Dependabot, rather than for a practice.
+    required: false
+    default: "Binary-Artifacts,Dangerous-Workflow,License,Pinned-Dependencies,Security-Policy,Token-Permissions,Vulnerabilities"
+
+runs:
+  using: "composite"
+  steps:
+    - name: Install Scorecard
+      shell: bash
+      env:
+        INPUT_SCORECARD_VERSION: ${{ inputs.scorecard-version }}
+      run: |
+        "${GITHUB_ACTION_PATH}/install_scorecard.sh"
+    - name: Check with Scorecard
+      shell: bash
+      env:
+        CHECKS: ${{ inputs.checks }}
+        MIN_SCORE: ${{ inputs.min-score }}
+      run: |
+        if ! [[ "$MIN_SCORE" =~ ^([0-9](\.[0-9]+)?|10(\.0+)?)$ ]]; then
+          echo "::error::min-score must be a number from 0 to 10, not '${MIN_SCORE}'"
+          exit 1
+        fi
+        report="${RUNNER_TEMP}/scorecard.json"
+        source="$(mktemp -d)"
+        git archive HEAD | tar -x -C "$source"
+        scorecard --local="$source" --checks="$CHECKS" --show-details --format=json > "$report"
+        # prints a score of -1 as "n/a", because Scorecard gives it to a check that does not apply to the repository
+        jq -r '.checks[] | "\(if .score < 0 then "n/a" else "\(.score)/10" end)  \(.name): \(.reason)"' "$report"
+        jq -r '.checks[] | select(.score >= 0 and .score < 10) | "--- \(.name)", (.details // [] | .[])' "$report"
+        score="$(jq -r '.score' "$report")"
+        echo "Aggregate score ${score}/10, minimum ${MIN_SCORE}/10"
+        if ! awk -v score="$score" -v min="$MIN_SCORE" 'BEGIN { exit !(score + 0 >= min + 0) }'; then
+          echo "::error::The Scorecard score ${score} is below the minimum score ${MIN_SCORE}"
+          exit 1
+        fi

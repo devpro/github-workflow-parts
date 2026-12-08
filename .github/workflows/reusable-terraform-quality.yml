@@ -71,6 +71,9 @@ on:
 jobs:
   terraform-validate:
     name: ${{ inputs.job-name }}
+    # grants only read access to the repository, so that a caller that grants more does not give it to the steps of this job
+    permissions:
+      contents: read
     runs-on: ${{ inputs.operating-system }}
     timeout-minutes: ${{ inputs.timeout-minutes }}
     defaults:
@@ -251,7 +254,7 @@ jobs:
       - name: Run Checkov
         if: success() || failure()
         run: |
-          pipx run --spec checkov==3.4.12 checkov -d . \
+          pipx run --spec checkov==3.4.14 checkov -d . \
             --skip-path workflow-parts \
             --soft-fail \
             --output cli --output sarif \

@@ -7,8 +7,8 @@ set -euo pipefail
 
 ACTIONLINT_VERSION=1.7.12
 # Pins the SHA256 of the archive, because ShellCheck publishes no checksum file.
-SHELLCHECK_VERSION=v0.11.0
-SHELLCHECK_SHA256=b7af85e41cc99489dcc21d66c6d5f3685138f06d34651e6d34b42ec6d54fe6f6
+SHELLCHECK_VERSION=v0.12.0
+SHELLCHECK_SHA256=11b3672390576d2dc9d7172d52d51a90f917100b07e0f840a1a96bcc6bc9294e
 
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 tools_dir="${RUNNER_TEMP:-${XDG_CACHE_HOME:-$HOME/.cache}}/github-workflow-parts-checks"

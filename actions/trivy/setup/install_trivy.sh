@@ -28,5 +28,7 @@ chmod +x trivy
 mkdir -p "${RUNNER_TEMP}/bin"
 mv trivy "${RUNNER_TEMP}/bin/trivy"
 echo "${RUNNER_TEMP}/bin" >> "$GITHUB_PATH"
+# stops the usage data that Trivy sends to Aqua, for every later step of the job, so that a scan the caller runs is also covered
+echo "TRIVY_DISABLE_TELEMETRY=true" >> "$GITHUB_ENV"
 rm -f "$tarball" "$sums"
 "${RUNNER_TEMP}/bin/trivy" version

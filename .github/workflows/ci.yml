@@ -46,6 +46,7 @@ jobs:
         run: |
           terraform version
           command -v terraform
+          [ "$CHECKPOINT_DISABLE" = 1 ]
 
   test-tflint-setup:
     name: "Test / TFLint setup action"
@@ -134,6 +135,8 @@ jobs:
           refuse cosign/sign/install_cosign.sh INPUT_COSIGN_VERSION=v0.0.0
           refuse task/setup/install_task.sh INPUT_TASK_VERSION=v0.0.0
           refuse kind/setup/install_kind.sh INPUT_KIND_VERSION=v0.0.0 INPUT_KUBECTL_VERSION=v0.0.0
+          refuse gitleaks/scan/install_gitleaks.sh INPUT_GITLEAKS_VERSION=0.0.0
+          refuse scorecard/check/install_scorecard.sh INPUT_SCORECARD_VERSION=0.0.0
       # Writes for each case the files that the fake curl serves, named as the last part of their URL, for an X64 runner.
       - name: Write downloads whose checksum does not match
         run: |
@@ -153,6 +156,10 @@ jobs:
           serve task task_linux_amd64.tar.gz
           serve task task_checksums.txt "${WRONG_SHA256}  task_linux_amd64.tar.gz"
           serve kind kind-linux-amd64
+          serve gitleaks gitleaks_1.0.0_linux_x64.tar.gz
+          serve gitleaks gitleaks_1.0.0_checksums.txt "${WRONG_SHA256}  gitleaks_1.0.0_linux_x64.tar.gz"
+          serve scorecard scorecard_1.0.0_linux_amd64.tar.gz
+          serve scorecard scorecard_checksums.txt "${WRONG_SHA256}  scorecard_1.0.0_linux_amd64.tar.gz"
           serve kind kind-linux-amd64.sha256sum "${WRONG_SHA256}  kind-linux-amd64"
           serve kubectl kind-linux-amd64
           checksum kubectl kind-linux-amd64 kind-linux-amd64.sha256sum
@@ -186,6 +193,8 @@ jobs:
           refuse task task_linux_amd64.tar.gz task/setup/install_task.sh INPUT_TASK_VERSION=v1.0.0
           refuse kind kind-linux-amd64 kind/setup/install_kind.sh INPUT_KIND_VERSION=v1.0.0 INPUT_KUBECTL_VERSION=v1.0.0
           refuse kubectl kubectl kind/setup/install_kind.sh INPUT_KIND_VERSION=v1.0.0 INPUT_KUBECTL_VERSION=v1.0.0
+          refuse gitleaks gitleaks_1.0.0_linux_x64.tar.gz gitleaks/scan/install_gitleaks.sh INPUT_GITLEAKS_VERSION=1.0.0
+          refuse scorecard scorecard_1.0.0_linux_amd64.tar.gz scorecard/check/install_scorecard.sh INPUT_SCORECARD_VERSION=1.0.0
           refuse kube-linter kube-linter-linux.tar.gz kube-linter/setup/install_kube_linter.sh \
             INPUT_KUBE_LINTER_VERSION=v1.0.0 INPUT_KUBE_LINTER_SHA256="$WRONG_SHA256" INPUT_KUBE_LINTER_SHA256_ARM64="$WRONG_SHA256"
           refuse opengrep opengrep_linux_x86 opengrep/setup/install_opengrep.sh \
@@ -282,6 +291,7 @@ jobs:
           [ "$(opengrep scan --quiet --json -e 'eval($X)' --lang js "${RUNNER_TEMP}/opengrep-fixture" | jq '.results | length')" = 1 ]
           trivy fs --quiet --scanners vuln --exit-code 0 test/fixtures/node
           [[ "$(trivy --version)" == *"Version: "* ]]
+          [ "$TRIVY_DISABLE_TELEMETRY" = true ]
           codeql resolve languages --format=json | jq -e 'has("javascript") and has("python")'
 
   test-chart-testing-setup:
@@ -681,6 +691,7 @@ jobs:
       - name: Verify MongoDB answers, on the latest release by default
         run: |
           mongosh --quiet --eval 'db.runCommand({ ping: 1 }).ok' mongodb://127.0.0.1:27017 | grep -qx 1
+          [ "$(mongosh --nodb --quiet --eval 'config.get("enableTelemetry")')" = false ]
           mongosh --quiet --eval 'db.version()' mongodb://127.0.0.1:27017 | grep -q '^9\.0\.'
 
   test-mongodb-start-version:
@@ -1262,12 +1273,55 @@ jobs:
           [ "$UNCHANGED" = false ]
           [ "$UNREADABLE" = true ]
 
+  # Commits the findings in the run, so that the repository holds no secret and no binary that its own scans report.
+  # The git check reusable workflow test covers the scans that pass.
+  test-scans-fail-on-findings:
+    name: "Test / Secret scan and Scorecard actions fail on a finding"
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Clone repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Commit a token and a binary
+        id: findings
+        run: |
+          echo "base=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          echo "token = \"ghp_$(openssl rand -hex 18)\"" > leaked.toml
+          head -c 4096 /dev/urandom > leaked.jar
+          git add leaked.toml leaked.jar
+          git -c user.name=test -c user.email=test@example.invalid commit --quiet --message "Add findings"
+      - name: Scan the commit for secrets, failing on the token
+        id: secret
+        continue-on-error: true
+        uses: ./actions/gitleaks/scan
+        with:
+          base: ${{ steps.findings.outputs.base }}
+      - name: Check the commit with Scorecard, failing on the binary
+        id: scorecard
+        continue-on-error: true
+        uses: ./actions/scorecard/check
+        with:
+          checks: Binary-Artifacts
+          min-score: "10"
+      - name: Verify the findings failed the scans
+        env:
+          SECRET_OUTCOME: ${{ steps.secret.outcome }}
+          SCORECARD_OUTCOME: ${{ steps.scorecard.outcome }}
+        run: |
+          [ "$SECRET_OUTCOME" = failure ]
+          [ "$SCORECARD_OUTCOME" = failure ]
+
   # Uses the same id as the job in the called workflow, because a local run reads the outputs with that id.
   git-check:
     name: "Test / Git check reusable workflow"
     uses: ./.github/workflows/reusable-git-check.yml
     with:
+      dependency-review: true
       paths: test/fixtures
+      scorecard-min-score: "0"
+      secret-scan: true
       version-file: test/fixtures/version/Directory.Build.props
 
   test-git-check-outputs:
