@@ -118,6 +118,7 @@ Node.js:
 
 - [Publish a package unless its version already is](actions/npm/publish/action.yml)
 - [Install the Playwright browsers](actions/playwright/install/action.yml)
+- [Setup pnpm](actions/pnpm/setup/action.yml)
 
 Puppet:
 

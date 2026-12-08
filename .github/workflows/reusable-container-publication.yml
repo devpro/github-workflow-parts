@@ -112,9 +112,8 @@ on:
         default: ubuntu-latest
       workflow-parts-version:
         description: >-
-          GitHub workflow parts version (branch/tag/SHA).
-          Use the same version as the one that calls this reusable workflow.
-          Ignored when this repository is the caller, because it tests the actions of the current commit.
+          Not read: the workflow parts come from the commit of this workflow that the caller pinned.
+          Kept so that a caller that still passes it does not fail.
         type: string
         required: false
         default: main
@@ -160,14 +159,6 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           persist-credentials: false
-      - name: Checkout workflow parts
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
-        with:
-          repository: devpro/github-workflow-parts
-          # Uses the current commit when this repository is the caller, so that the CI tests the actions of that commit.
-          ref: ${{ github.repository == 'devpro/github-workflow-parts' && github.sha || inputs.workflow-parts-version }}
-          path: workflow-parts
-          persist-credentials: false
       - name: Login to container registry
         if: ${{ inputs.push }}
         env:
@@ -178,14 +169,14 @@ jobs:
       - name: Set up QEMU
         # Sets up emulation only when a platform is different from the platform of the runner.
         if: ${{ inputs.image-platform != 'linux/amd64' }}
-        uses: ./workflow-parts/actions/qemu/setup
+        uses: $/actions/qemu/setup
         with:
           platforms: ${{ inputs.image-platform }}
       # Creates one tag for all Linux platforms after each platform is pushed.
       # Uses a separate Linux tag when there is a Windows image, because the publication job combines them later.
       - name: Build and push container image
         id: build
-        uses: ./workflow-parts/actions/container/build-push
+        uses: $/actions/container/build-push
         with:
           push: ${{ inputs.push }}
           image-definition: ${{ inputs.image-definition }}
@@ -220,14 +211,6 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           persist-credentials: false
-      - name: Checkout workflow parts
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
-        with:
-          repository: devpro/github-workflow-parts
-          # Uses the current commit when this repository is the caller, so that the CI tests the actions of that commit.
-          ref: ${{ github.repository == 'devpro/github-workflow-parts' && github.sha || inputs.workflow-parts-version }}
-          path: workflow-parts
-          persist-credentials: false
       - name: Login to container registry
         if: ${{ inputs.push }}
         env:
@@ -237,7 +220,7 @@ jobs:
         run: echo "$REGISTRY_PASSWORD" | docker login "$REGISTRY" --username "$REGISTRY_USERNAME" --password-stdin
       - name: Build and push container image under the tag of its platform
         id: build
-        uses: ./workflow-parts/actions/container/build-push
+        uses: $/actions/container/build-push
         with:
           push: ${{ inputs.push }}
           image-definition: ${{ inputs.image-definition }}
@@ -272,14 +255,6 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           persist-credentials: false
-      - name: Checkout workflow parts
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
-        with:
-          repository: devpro/github-workflow-parts
-          # Uses the current commit when this repository is the caller, so that the CI tests the actions of that commit.
-          ref: ${{ github.repository == 'devpro/github-workflow-parts' && github.sha || inputs.workflow-parts-version }}
-          path: workflow-parts
-          persist-credentials: false
       - name: Login to container registry
         if: ${{ inputs.push }}
         env:
@@ -289,7 +264,7 @@ jobs:
         run: echo "$REGISTRY_PASSWORD" | docker login "$REGISTRY" --username "$REGISTRY_USERNAME" --password-stdin
       - name: Build and push container image under the tag of its platform
         id: build
-        uses: ./workflow-parts/actions/container/build-push
+        uses: $/actions/container/build-push
         with:
           push: ${{ inputs.push }}
           image-definition: ${{ inputs.image-definition }}
@@ -312,14 +287,6 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           persist-credentials: false
-      - name: Checkout workflow parts
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
-        with:
-          repository: devpro/github-workflow-parts
-          # Uses the current commit when this repository is the caller, so that the CI tests the actions of that commit.
-          ref: ${{ github.repository == 'devpro/github-workflow-parts' && github.sha || inputs.workflow-parts-version }}
-          path: workflow-parts
-          persist-credentials: false
       - name: Login to container registry
         if: ${{ inputs.push }}
         shell: pwsh
@@ -334,7 +301,7 @@ jobs:
           exit $LASTEXITCODE
       - name: Build and push container image under the tag of its platform
         id: build
-        uses: ./workflow-parts/actions/container/build-push
+        uses: $/actions/container/build-push
         with:
           push: ${{ inputs.push }}
           image-definition: ${{ inputs.image-definition }}
@@ -347,7 +314,7 @@ jobs:
       # Grype reads the version of each .NET assembly and each Windows binary.
       - name: Scan container image with Grype
         if: ${{ inputs.scan }}
-        uses: ./workflow-parts/actions/grype/scan
+        uses: $/actions/grype/scan
         with:
           image: ${{ env.IMAGE_REPOSITORY }}:${{ inputs.image-tag }}-windows-amd64
           image-path: ${{ inputs.scan-path }}
@@ -361,14 +328,6 @@ jobs:
     runs-on: ${{ inputs.operating-system }}
     timeout-minutes: ${{ inputs.timeout-minutes }}
     steps:
-      - name: Checkout workflow parts
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
-        with:
-          repository: devpro/github-workflow-parts
-          # Uses the current commit when this repository is the caller, so that the CI tests the actions of that commit.
-          ref: ${{ github.repository == 'devpro/github-workflow-parts' && github.sha || inputs.workflow-parts-version }}
-          path: workflow-parts
-          persist-credentials: false
       - name: Login to container registry
         if: ${{ inputs.push }}
         env:
@@ -390,7 +349,7 @@ jobs:
           done
           docker buildx imagetools create --tag "$IMAGE_REF" "${sources[@]}"
       - name: Generate SBOM with Syft
-        uses: ./workflow-parts/actions/syft/generate-sbom
+        uses: $/actions/syft/generate-sbom
         continue-on-error: true
         with:
           target-image: ${{ env.IMAGE_REF }}
@@ -399,7 +358,7 @@ jobs:
         run: |
           docker buildx imagetools create --tag "$IMAGE_REF_LATEST" "$IMAGE_REF"
       - name: Sign container image with Cosign
-        uses: ./workflow-parts/actions/cosign/sign
+        uses: $/actions/cosign/sign
         with:
           image-name: ${{ inputs.image-name }}
           image-path: ${{ inputs.image-path }}

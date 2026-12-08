@@ -1,0 +1,5 @@
+# turns off github-env, because it reports every write to GITHUB_PATH or GITHUB_ENV in a composite action,
+# where zizmor cannot see the trigger, and the setup actions of this catalog write only paths and values they make
+rules:
+  github-env:
+    disable: true

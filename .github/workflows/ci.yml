@@ -17,7 +17,7 @@ permissions:
 jobs:
   markup-lint:
     name: Markup
-    uses: ./.github/workflows/reusable-markup-lint.yml
+    uses: $/.github/workflows/reusable-markup-lint.yml
 
   static-checks:
     name: "Test / Static checks of the actions and workflows"
@@ -41,7 +41,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Install terraform
-        uses: ./actions/terraform/setup
+        uses: $/actions/terraform/setup
       - name: Verify terraform is installed
         run: |
           terraform version
@@ -58,7 +58,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Setup TFLint
-        uses: ./actions/tflint/setup
+        uses: $/actions/tflint/setup
       - name: Verify tflint is installed
         run: |
           tflint --version
@@ -74,27 +74,27 @@ jobs:
         with:
           persist-credentials: false
       - name: Install terraform
-        uses: ./actions/terraform/setup
+        uses: $/actions/terraform/setup
         with:
           terraform-version: 1.9.8
       - name: Setup TFLint
-        uses: ./actions/tflint/setup
+        uses: $/actions/tflint/setup
         with:
           tflint-version: v0.53.0
       - name: Setup Helm
-        uses: ./actions/helm/setup
+        uses: $/actions/helm/setup
         with:
           helm-version: v3.16.4
       - name: Setup Task
-        uses: ./actions/task/setup
+        uses: $/actions/task/setup
         with:
           task-version: v3.52.0
       - name: Setup kubeconform
-        uses: ./actions/kubeconform/setup
+        uses: $/actions/kubeconform/setup
         with:
           kubeconform-version: v0.7.0
       - name: Setup kind
-        uses: ./actions/kind/setup
+        uses: $/actions/kind/setup
         with:
           kind-version: v0.32.0
           kubectl-version: v1.36.4
@@ -175,6 +175,7 @@ jobs:
           serve mongosh mongodb-linux-x86_64-ubuntu2404-1.0.0.tgz
           checksum mongosh mongodb-linux-x86_64-ubuntu2404-1.0.0.tgz mongodb-linux-x86_64-ubuntu2404-1.0.0.tgz.sha256
           serve mongosh mongosh-1.0.0-linux-x64.tgz
+          serve pnpm pnpm-linux-x64.tar.gz
       - name: Verify each action refuses a download whose checksum does not match, with the expected message
         env:
           RUNNER_ARCH: X64
@@ -207,6 +208,8 @@ jobs:
             INPUT_MONGOSH_SHA256_ARM64="$WRONG_SHA256" INPUT_PORT=27017 INPUT_REPLICA_SET=)
           refuse mongodb mongodb-linux-x86_64-ubuntu2404-1.0.0.tgz mongodb/start/start_mongodb.sh "${mongodb_inputs[@]}"
           refuse mongosh mongosh-1.0.0-linux-x64.tgz mongodb/start/start_mongodb.sh "${mongodb_inputs[@]}"
+          refuse pnpm pnpm-linux-x64.tar.gz pnpm/setup/install_pnpm.sh \
+            INPUT_PNPM_VERSION=1.0.0 INPUT_PNPM_SHA256="$WRONG_SHA256" INPUT_PNPM_SHA256_ARM64="$WRONG_SHA256"
 
   test-helm-setup:
     name: "Test / Helm setup action"
@@ -218,7 +221,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Setup Helm
-        uses: ./actions/helm/setup
+        uses: $/actions/helm/setup
       - name: Verify helm is installed
         run: |
           helm version
@@ -234,19 +237,19 @@ jobs:
         with:
           persist-credentials: false
       - name: Setup Helm
-        uses: ./actions/helm/setup
+        uses: $/actions/helm/setup
       - name: Setup kube-linter
-        uses: ./actions/kube-linter/setup
+        uses: $/actions/kube-linter/setup
       - name: Setup kubeconform
-        uses: ./actions/kubeconform/setup
+        uses: $/actions/kubeconform/setup
       - name: Setup helm-unittest
-        uses: ./actions/helm-unittest/setup
+        uses: $/actions/helm-unittest/setup
       - name: Setup kind
-        uses: ./actions/kind/setup
+        uses: $/actions/kind/setup
       - name: Setup chart-releaser
-        uses: ./actions/chart-releaser/setup
+        uses: $/actions/chart-releaser/setup
       - name: Setup helm-repo-html
-        uses: ./actions/helm-repo-html/setup
+        uses: $/actions/helm-repo-html/setup
       - name: Verify the tools run on a chart
         run: |
           helm create "${RUNNER_TEMP}/demo" >/dev/null
@@ -277,11 +280,11 @@ jobs:
         with:
           persist-credentials: false
       - name: Setup Opengrep
-        uses: ./actions/opengrep/setup
+        uses: $/actions/opengrep/setup
       - name: Setup Trivy
-        uses: ./actions/trivy/setup
+        uses: $/actions/trivy/setup
       - name: Setup CodeQL
-        uses: ./actions/codeql/setup
+        uses: $/actions/codeql/setup
       - name: Verify each scanner runs
         run: |
           mkdir -p "${RUNNER_TEMP}/opengrep-fixture"
@@ -304,9 +307,9 @@ jobs:
         with:
           persist-credentials: false
       - name: Setup Helm
-        uses: ./actions/helm/setup
+        uses: $/actions/helm/setup
       - name: Setup chart-testing
-        uses: ./actions/chart-testing/setup
+        uses: $/actions/chart-testing/setup
       - name: Verify chart-testing is installed
         run: |
           ct version
@@ -322,7 +325,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Setup GoReleaser
-        uses: ./actions/goreleaser/setup
+        uses: $/actions/goreleaser/setup
       - name: Verify goreleaser is installed
         run: |
           goreleaser --version
@@ -343,23 +346,23 @@ jobs:
           go-version-file: test/fixtures/go/module/go.mod
           cache: false
       - name: Lint a module that passes every check
-        uses: ./actions/go/lint
+        uses: $/actions/go/lint
         with:
           working-directory: test/fixtures/go/module
       - name: Scan the module with govulncheck
-        uses: ./actions/govulncheck/scan
+        uses: $/actions/govulncheck/scan
         with:
           working-directory: test/fixtures/go/module
       - name: Lint a module gofmt did not format, failing on it
         id: unformatted
         continue-on-error: true
-        uses: ./actions/go/lint
+        uses: $/actions/go/lint
         with:
           working-directory: test/fixtures/go/unformatted
       - name: Lint a module whose go.mod requires what it never imports, failing on it
         id: untidy
         continue-on-error: true
-        uses: ./actions/go/lint
+        uses: $/actions/go/lint
         with:
           working-directory: test/fixtures/go/untidy
       - name: Verify both failed and govulncheck is on the path
@@ -391,7 +394,7 @@ jobs:
           cat "${RUNNER_TEMP}/indexnow.log"
           exit 1
       - name: Submit the pages of the sitemap index
-        uses: ./actions/indexnow/submit
+        uses: $/actions/indexnow/submit
         with:
           api-url: http://127.0.0.1:18089/indexnow
           key: fixture-key
@@ -399,7 +402,7 @@ jobs:
       - name: Submit to an API refusing the submission, failing on it
         id: refused
         continue-on-error: true
-        uses: ./actions/indexnow/submit
+        uses: $/actions/indexnow/submit
         with:
           api-url: http://127.0.0.1:18089/refuse
           key: fixture-key
@@ -426,7 +429,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Setup Task
-        uses: ./actions/task/setup
+        uses: $/actions/task/setup
       - name: Verify task is installed
         run: |
           task --version
@@ -444,7 +447,7 @@ jobs:
       # Does not sign, because a signature needs an OIDC token and write access to a registry.
       - name: Install Cosign and read the digest of a public image
         id: cosign
-        uses: ./actions/cosign/sign
+        uses: $/actions/cosign/sign
         with:
           image-name: busybox
           image-path: docker.io/library
@@ -453,7 +456,7 @@ jobs:
       - name: Read the digest of an image that does not exist
         id: missing-image
         continue-on-error: true
-        uses: ./actions/cosign/sign
+        uses: $/actions/cosign/sign
         with:
           image-name: busybox
           image-path: docker.io/library
@@ -478,7 +481,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Package the library fixture
-        uses: ./actions/dotnet/pack-push
+        uses: $/actions/dotnet/pack-push
         with:
           registry-token: unused
           working-directory: test/fixtures/dotnet-library
@@ -500,7 +503,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Setup QEMU
-        uses: ./actions/qemu/setup
+        uses: $/actions/qemu/setup
         with:
           platforms: linux/amd64,linux/arm64,linux/arm/v7
       - name: Verify an arm64 image runs
@@ -508,7 +511,7 @@ jobs:
           [ "$(docker run --rm --platform linux/arm64 busybox:1.38 uname -m)" = aarch64 ]
       - name: Build an image for two platforms, one emulated
         id: emulated
-        uses: ./actions/container/build-push
+        uses: $/actions/container/build-push
         with:
           image-definition: test/fixtures/container/base/Dockerfile
           image-repository: localhost:5000/emulated-test
@@ -542,7 +545,7 @@ jobs:
           persist-credentials: false
       - name: Build and push the base image under a tag
         id: base
-        uses: ./actions/container/build-push
+        uses: $/actions/container/build-push
         with:
           image-definition: test/fixtures/container/base/Dockerfile
           image-repository: localhost:5000/build-test-base
@@ -550,7 +553,7 @@ jobs:
       # Tests the build argument, because the build fails when the argument does not give the base from the previous step.
       - name: Build and push the derived image
         id: derived
-        uses: ./actions/container/build-push
+        uses: $/actions/container/build-push
         with:
           image-definition: test/fixtures/container/derived/Dockerfile
           image-repository: localhost:5000/build-test-derived
@@ -574,7 +577,7 @@ jobs:
   # Builds only a Windows image on the Windows runner, and pushes nothing from the CI.
   test-windows-container-publication:
     name: "Test / Container publication reusable workflow, a Windows image without push"
-    uses: ./.github/workflows/reusable-container-publication.yml
+    uses: $/.github/workflows/reusable-container-publication.yml
     with:
       push: false
       scan: true
@@ -602,7 +605,7 @@ jobs:
           persist-credentials: false
       - name: Build and push the base image natively
         id: native
-        uses: ./actions/container/build-push
+        uses: $/actions/container/build-push
         with:
           image-definition: test/fixtures/container/base/Dockerfile
           image-repository: localhost:5000/native-test
@@ -632,38 +635,38 @@ jobs:
         with:
           persist-credentials: false
       - name: Setup Terraform
-        uses: ./actions/terraform/setup
+        uses: $/actions/terraform/setup
       - name: Setup TFLint
-        uses: ./actions/tflint/setup
+        uses: $/actions/tflint/setup
       - name: Setup Helm
-        uses: ./actions/helm/setup
+        uses: $/actions/helm/setup
       - name: Setup chart-testing
-        uses: ./actions/chart-testing/setup
+        uses: $/actions/chart-testing/setup
       - name: Setup GoReleaser
-        uses: ./actions/goreleaser/setup
+        uses: $/actions/goreleaser/setup
       - name: Setup Task
-        uses: ./actions/task/setup
+        uses: $/actions/task/setup
       - name: Setup kube-linter
-        uses: ./actions/kube-linter/setup
+        uses: $/actions/kube-linter/setup
       - name: Setup kubeconform
-        uses: ./actions/kubeconform/setup
+        uses: $/actions/kubeconform/setup
       - name: Setup helm-unittest
-        uses: ./actions/helm-unittest/setup
+        uses: $/actions/helm-unittest/setup
       - name: Setup kind
-        uses: ./actions/kind/setup
+        uses: $/actions/kind/setup
       - name: Setup Opengrep
-        uses: ./actions/opengrep/setup
+        uses: $/actions/opengrep/setup
       - name: Setup CodeQL
-        uses: ./actions/codeql/setup
+        uses: $/actions/codeql/setup
       - name: Start MongoDB
-        uses: ./actions/mongodb/start
+        uses: $/actions/mongodb/start
       - name: Generate SBOM with Syft
-        uses: ./actions/syft/generate-sbom
+        uses: $/actions/syft/generate-sbom
         with:
           target-path: test/fixtures/container
           upload-artifact: "false"
       - name: Scan with Trivy
-        uses: ./actions/trivy/scan
+        uses: $/actions/trivy/scan
         with:
           scan-type: config
           target: test/fixtures/container
@@ -687,12 +690,12 @@ jobs:
         with:
           persist-credentials: false
       - name: Start MongoDB
-        uses: ./actions/mongodb/start
+        uses: $/actions/mongodb/start
       - name: Verify MongoDB answers, on the latest release by default
         run: |
-          mongosh --quiet --eval 'db.runCommand({ ping: 1 }).ok' mongodb://127.0.0.1:27017 | grep -qx 1
+          [ "$(mongosh --quiet --eval 'db.runCommand({ ping: 1 }).ok' mongodb://127.0.0.1:27017)" = 1 ]
           [ "$(mongosh --nodb --quiet --eval 'config.get("enableTelemetry")')" = false ]
-          mongosh --quiet --eval 'db.version()' mongodb://127.0.0.1:27017 | grep -q '^9\.0\.'
+          [[ "$(mongosh --quiet --eval 'db.version()' mongodb://127.0.0.1:27017)" == 9.0.* ]]
 
   test-mongodb-start-version:
     name: "Test / MongoDB start action, an earlier version"
@@ -704,7 +707,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Start MongoDB 8.0
-        uses: ./actions/mongodb/start
+        uses: $/actions/mongodb/start
         with:
           mongodb-version: 8.0.34
       - name: Verify the server is the version asked for
@@ -721,13 +724,13 @@ jobs:
         with:
           persist-credentials: false
       - name: Start MongoDB
-        uses: ./actions/mongodb/start
+        uses: $/actions/mongodb/start
         with:
           port: "27117"
           replica-set: rs0
       - name: Verify MongoDB is the primary of the replica set
         run: |
-          mongosh --quiet --eval 'db.hello().isWritablePrimary' "mongodb://127.0.0.1:27117/?directConnection=true" | grep -qx true
+          [ "$(mongosh --quiet --eval 'db.hello().isWritablePrimary' "mongodb://127.0.0.1:27117/?directConnection=true")" = true ]
 
   test-syft-generate-sbom:
     name: "Test / Syft generate-sbom action"
@@ -739,20 +742,20 @@ jobs:
         with:
           persist-credentials: false
       - name: Generate SBOM for this repository
-        uses: ./actions/syft/generate-sbom
+        uses: $/actions/syft/generate-sbom
         with:
           target-path: actions
           output-file: sbom-test.spdx.json
           upload-artifact: "false"
       - name: Generate SBOM for a directory, one folder left out
-        uses: ./actions/syft/generate-sbom
+        uses: $/actions/syft/generate-sbom
         with:
           exclude-paths: node
           target-path: test/fixtures
           output-file: sbom-exclude-test.spdx.json
           upload-artifact: "false"
       - name: Generate SBOM for a public image
-        uses: ./actions/syft/generate-sbom
+        uses: $/actions/syft/generate-sbom
         with:
           target-image: busybox:1.38
           output-format: cyclonedx-json
@@ -775,7 +778,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Generate SBOM for a directory, one folder left out
-        uses: ./actions/syft/generate-sbom
+        uses: $/actions/syft/generate-sbom
         with:
           exclude-paths: node
           target-path: test/fixtures
@@ -800,14 +803,14 @@ jobs:
         with:
           persist-credentials: false
       - name: Scan a real image with Trivy
-        uses: ./actions/trivy/scan
+        uses: $/actions/trivy/scan
         with:
           scan-type: image
           target: devprofr/terraform-backend-mongodb:latest
           severity: CRITICAL,HIGH
           exit-code: "0"
       - name: Scan a directory with Trivy
-        uses: ./actions/trivy/scan
+        uses: $/actions/trivy/scan
         with:
           scan-type: config
           target: test/fixtures/terraform
@@ -818,14 +821,14 @@ jobs:
       - name: Scan a directory with a finding, failing on it
         id: trivy-finding
         continue-on-error: true
-        uses: ./actions/trivy/scan
+        uses: $/actions/trivy/scan
         with:
           scan-type: config
           target: test/fixtures/container/base
           severity: HIGH,CRITICAL
           exit-code: "1"
       - name: Scan a directory with a finding the ignore file leaves out
-        uses: ./actions/trivy/scan
+        uses: $/actions/trivy/scan
         with:
           scan-type: config
           target: test/fixtures/container/base
@@ -835,7 +838,7 @@ jobs:
       - name: Scan a directory with a finding whose ignore entry expired, failing on it
         id: trivy-expired
         continue-on-error: true
-        uses: ./actions/trivy/scan
+        uses: $/actions/trivy/scan
         with:
           scan-type: config
           target: test/fixtures/container/base
@@ -845,14 +848,14 @@ jobs:
       - name: Scan with an ignore file that does not exist, failing on it
         id: trivy-missing-ignore-file
         continue-on-error: true
-        uses: ./actions/trivy/scan
+        uses: $/actions/trivy/scan
         with:
           scan-type: config
           target: test/fixtures/terraform
           ignore-file: test/fixtures/trivy/missing.yaml
       # Scans the metadata of a Python package version that has known vulnerabilities.
       - name: Scan the installed packages of a directory with Trivy
-        uses: ./actions/trivy/scan
+        uses: $/actions/trivy/scan
         with:
           scan-type: rootfs
           target: test/fixtures/trivy/rootfs
@@ -876,7 +879,7 @@ jobs:
   # To remove the warning, update the lock files with terraform init -upgrade when a new release is available.
   test-terraform-quality:
     name: "Test / Terraform quality reusable workflow"
-    uses: ./.github/workflows/reusable-terraform-quality.yml
+    uses: $/.github/workflows/reusable-terraform-quality.yml
     with:
       working-directory: test/fixtures/terraform
 
@@ -884,7 +887,7 @@ jobs:
   test-terraform-quality-sonar:
     name: "Test / Terraform quality reusable workflow with Sonar"
     if: vars.SONAR_HOST_URL != ''
-    uses: ./.github/workflows/reusable-terraform-quality.yml
+    uses: $/.github/workflows/reusable-terraform-quality.yml
     with:
       working-directory: test/fixtures/terraform
       sonar-enabled: true
@@ -907,7 +910,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Install the gems of the Puppet fixtures
-        uses: ./actions/bundler/setup
+        uses: $/actions/bundler/setup
         with:
           working-directory: test/fixtures/puppet
       - name: Verify Bundler and the gems are installed
@@ -990,11 +993,11 @@ jobs:
         with:
           persist-credentials: false
       - name: Install the gems of the Puppet fixtures
-        uses: ./actions/bundler/setup
+        uses: $/actions/bundler/setup
         with:
           working-directory: test/fixtures/puppet
       - name: Check a module that passes every check
-        uses: ./actions/puppet/check
+        uses: $/actions/puppet/check
         with:
           working-directory: test/fixtures/puppet/module
       - name: Verify the check refuses a module that puppet-lint rejects, with the expected message
@@ -1003,7 +1006,7 @@ jobs:
           "${GITHUB_WORKSPACE}/test/expect_failure.sh" "::error::The Puppet checks failed: lint" \
             "${GITHUB_WORKSPACE}/actions/puppet/check/check_module.sh"
       - name: Apply the examples of the module
-        uses: ./actions/puppet/apply
+        uses: $/actions/puppet/apply
         with:
           working-directory: test/fixtures/puppet/module
       - name: Verify the example wrote its file
@@ -1038,12 +1041,12 @@ jobs:
         with:
           persist-credentials: false
       - name: Install the gems of the Puppet fixtures
-        uses: ./actions/bundler/setup
+        uses: $/actions/bundler/setup
         with:
           working-directory: test/fixtures/puppet
       - name: Build the package of the module
         id: package
-        uses: ./actions/puppet/package
+        uses: $/actions/puppet/package
         with:
           working-directory: test/fixtures/puppet/module
           output-directory: ${{ runner.temp }}/pkg
@@ -1085,7 +1088,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Install the gems of the Puppet fixtures
-        uses: ./actions/bundler/setup
+        uses: $/actions/bundler/setup
         with:
           working-directory: test/fixtures/puppet
       - name: Verify Ruby, Bundler and the gems are installed
@@ -1109,11 +1112,11 @@ jobs:
             test/expect_failure.sh "::error::Checksum verification failed for rubyinstaller-devkit-3.4.12-1-x64.exe" \
             actions/bundler/setup/install_ruby.sh
       - name: Check a module that passes every check
-        uses: ./actions/puppet/check
+        uses: $/actions/puppet/check
         with:
           working-directory: test/fixtures/puppet/module
       - name: Apply the examples of the module
-        uses: ./actions/puppet/apply
+        uses: $/actions/puppet/apply
         with:
           working-directory: test/fixtures/puppet/module
       - name: Verify the example wrote its file
@@ -1122,7 +1125,7 @@ jobs:
 
   test-puppet-quality:
     name: "Test / Puppet quality reusable workflow"
-    uses: ./.github/workflows/reusable-puppet-quality.yml
+    uses: $/.github/workflows/reusable-puppet-quality.yml
     with:
       working-directory: test/fixtures/puppet/module
       gemfile: ../Gemfile
@@ -1132,7 +1135,7 @@ jobs:
   test-puppet-quality-sonar:
     name: "Test / Puppet quality reusable workflow with Sonar"
     if: vars.SONAR_HOST_URL != ''
-    uses: ./.github/workflows/reusable-puppet-quality.yml
+    uses: $/.github/workflows/reusable-puppet-quality.yml
     with:
       working-directory: test/fixtures/puppet/module
       gemfile: ../Gemfile
@@ -1148,7 +1151,7 @@ jobs:
 
   test-dotnet-quality:
     name: "Test / .NET quality reusable workflow"
-    uses: ./.github/workflows/reusable-dotnet-quality.yml
+    uses: $/.github/workflows/reusable-dotnet-quality.yml
     with:
       working-directory: test/fixtures/dotnet
       # Tests that each line runs as written, with its quotes, because the commands fail if it does not.
@@ -1156,7 +1159,7 @@ jobs:
         words=("two words" three)
         [ "${#words[@]}" = 2 ]
         [ "$(dotnet --version | cut -d . -f 1)" -ge 10 ]
-        mongosh --quiet --eval 'db.hello().isWritablePrimary' "mongodb://127.0.0.1:27017/?replicaSet=rs0" | grep -qx true
+        [ "$(mongosh --quiet --eval 'db.hello().isWritablePrimary' "mongodb://127.0.0.1:27017/?replicaSet=rs0")" = true ]
       mongodb-enabled: true
       # Excludes a test that always fails, so that the job passes only when the filter works.
       # The filter works only when the shell removes its quotes.
@@ -1166,7 +1169,7 @@ jobs:
   test-dotnet-quality-sonar:
     name: "Test / .NET quality reusable workflow with Sonar"
     if: vars.SONAR_HOST_URL != ''
-    uses: ./.github/workflows/reusable-dotnet-quality.yml
+    uses: $/.github/workflows/reusable-dotnet-quality.yml
     with:
       working-directory: test/fixtures/dotnet
       dotnet-test-args: --report-xunit-trx --coverage --coverage-output-format cobertura --filter-not-namespace 'Fixture.Tests.LeftOut*'
@@ -1182,7 +1185,7 @@ jobs:
   # Tests an old-format project with packages.config and an SDK project together, as in a .NET Framework migration.
   test-windows-dotnet-framework-quality:
     name: "Test / .NET Framework quality reusable workflow"
-    uses: ./.github/workflows/reusable-dotnet-framework-quality.yml
+    uses: $/.github/workflows/reusable-dotnet-framework-quality.yml
     with:
       solution: Fixture.Framework.sln
       working-directory: test/fixtures/dotnet-framework
@@ -1197,11 +1200,11 @@ jobs:
         with:
           persist-credentials: false
       - name: Install .NET & lint
-        uses: ./actions/dotnet/install-lint-restore
+        uses: $/actions/dotnet/install-lint-restore
         with:
           working-directory: test/fixtures/dotnet
       - name: Build & test
-        uses: ./actions/dotnet/build-test
+        uses: $/actions/dotnet/build-test
         with:
           dotnet-test-args: --report-xunit-trx --coverage --coverage-output-format cobertura --filter-not-namespace 'Fixture.Tests.LeftOut*'
           working-directory: test/fixtures/dotnet
@@ -1217,7 +1220,7 @@ jobs:
 
   test-container-scan-on-base:
     name: "Test / Container scan reusable workflow on a base built in the run"
-    uses: ./.github/workflows/reusable-container-scan.yml
+    uses: $/.github/workflows/reusable-container-scan.yml
     with:
       base-image-definition: test/fixtures/container/base/Dockerfile
       image-definition: test/fixtures/container/derived/Dockerfile
@@ -1239,25 +1242,25 @@ jobs:
       # Uses the empty tree of git as the base, because it contains no files and needs no history.
       - name: Compare a path with the empty tree
         id: added
-        uses: ./actions/git/check-changes
+        uses: $/actions/git/check-changes
         with:
           paths: README.md actions
           base: 4b825dc642cb6eb9a060e54bf8d69288fbee4904
       - name: Compare a path that does not exist with the empty tree
         id: absent
-        uses: ./actions/git/check-changes
+        uses: $/actions/git/check-changes
         with:
           paths: path-that-does-not-exist
           base: 4b825dc642cb6eb9a060e54bf8d69288fbee4904
       - name: Compare a path with the commit itself
         id: unchanged
-        uses: ./actions/git/check-changes
+        uses: $/actions/git/check-changes
         with:
           paths: README.md
           base: HEAD
       - name: Compare a path with a commit the clone does not have
         id: unreadable
-        uses: ./actions/git/check-changes
+        uses: $/actions/git/check-changes
         with:
           paths: README.md
           base: "0000000000000000000000000000000000000000"
@@ -1295,13 +1298,13 @@ jobs:
       - name: Scan the commit for secrets, failing on the token
         id: secret
         continue-on-error: true
-        uses: ./actions/gitleaks/scan
+        uses: $/actions/gitleaks/scan
         with:
           base: ${{ steps.findings.outputs.base }}
       - name: Check the commit with Scorecard, failing on the binary
         id: scorecard
         continue-on-error: true
-        uses: ./actions/scorecard/check
+        uses: $/actions/scorecard/check
         with:
           checks: Binary-Artifacts
           min-score: "10"
@@ -1316,7 +1319,7 @@ jobs:
   # Uses the same id as the job in the called workflow, because a local run reads the outputs with that id.
   git-check:
     name: "Test / Git check reusable workflow"
-    uses: ./.github/workflows/reusable-git-check.yml
+    uses: $/.github/workflows/reusable-git-check.yml
     with:
       dependency-review: true
       paths: test/fixtures
@@ -1351,14 +1354,14 @@ jobs:
           persist-credentials: false
       - name: Publish a version the registry already has
         id: published
-        uses: ./actions/npm/publish
+        uses: $/actions/npm/publish
         with:
           publish-command: "false"
           working-directory: test/fixtures/npm/published
       # Uses a dry run, which does all publication steps except the upload and needs no credentials.
       - name: Publish a package the registry does not have
         id: unpublished
-        uses: ./actions/npm/publish
+        uses: $/actions/npm/publish
         with:
           publish-command: npm publish --dry-run
           working-directory: test/fixtures/npm/unpublished
@@ -1366,7 +1369,7 @@ jobs:
       # Without a token, GitHub Packages refuses to show a package that it has, and gives E404 for a package that it does not have.
       - name: Publish with no credential
         id: no-credential
-        uses: ./actions/npm/publish
+        uses: $/actions/npm/publish
         with:
           publish-command: touch "${RUNNER_TEMP}/packed" && npm publish
           working-directory: test/fixtures/npm/no-credential
@@ -1396,7 +1399,7 @@ jobs:
         working-directory: test/fixtures/playwright
         run: npm ci
       - name: Install Playwright browsers
-        uses: ./actions/playwright/install
+        uses: $/actions/playwright/install
         with:
           working-directory: test/fixtures/playwright
       - name: Verify the browser starts
@@ -1405,7 +1408,7 @@ jobs:
 
   test-pages-deployment:
     name: "Test / Pages deployment reusable workflow, without deploying"
-    uses: ./.github/workflows/reusable-pages-deployment.yml
+    uses: $/.github/workflows/reusable-pages-deployment.yml
     with:
       build-command: |
         [ "$FIXTURE_SECRET" = hidden ]
@@ -1423,7 +1426,7 @@ jobs:
 
   test-pages-deployment-conventions:
     name: "Test / Pages deployment reusable workflow, building by convention"
-    uses: ./.github/workflows/reusable-pages-deployment.yml
+    uses: $/.github/workflows/reusable-pages-deployment.yml
     with:
       deploy: false
       site-path: _site
@@ -1431,13 +1434,13 @@ jobs:
 
   test-node-quality-npm:
     name: "Test / Node.js quality reusable workflow, with npm"
-    uses: ./.github/workflows/reusable-node-quality.yml
+    uses: $/.github/workflows/reusable-node-quality.yml
     with:
       custom-tests: |
         [ "$FIXTURE_VALUE" = extra ]
         words=("two words" three)
         [ "${#words[@]}" = 2 ]
-        mongosh --quiet --eval 'db.hello().isWritablePrimary' "mongodb://127.0.0.1:27017/?replicaSet=rs0" | grep -qx true
+        [ "$(mongosh --quiet --eval 'db.hello().isWritablePrimary' "mongodb://127.0.0.1:27017/?replicaSet=rs0")" = true ]
         task --version
         terraform version
         node -e "require('playwright').chromium.launch().then((browser) => browser.close())"
@@ -1456,7 +1459,7 @@ jobs:
 
   test-node-quality-pnpm:
     name: "Test / Node.js quality reusable workflow, with pnpm"
-    uses: ./.github/workflows/reusable-node-quality.yml
+    uses: $/.github/workflows/reusable-node-quality.yml
     with:
       custom-tests: |
         [[ "$(pnpm --version)" == 12.* ]]
@@ -1467,7 +1470,7 @@ jobs:
   test-node-quality-sonar:
     name: "Test / Node.js quality reusable workflow with Sonar"
     if: vars.SONAR_HOST_URL != ''
-    uses: ./.github/workflows/reusable-node-quality.yml
+    uses: $/.github/workflows/reusable-node-quality.yml
     with:
       sonar-enabled: true
       sonar-host-url: ${{ vars.SONAR_HOST_URL }}
@@ -1498,7 +1501,7 @@ jobs:
           echo "/test/fixtures/sonar-properties/extra/" >> "$exclude"
       # Gives no project key and no exclusions, because sonar-project.properties contains them.
       - name: Analyze the fixture
-        uses: ./actions/sonar/scan
+        uses: $/actions/sonar/scan
         env:
           # Keeps the scanner report, so that the next step can read the list of indexed files.
           SONAR_SCANNER_JSON_PARAMS: '{"sonar.scanner.keepReport": "true"}'
@@ -1517,7 +1520,7 @@ jobs:
 
   test-npm-publication:
     name: "Test / npm publication reusable workflow, without publishing"
-    uses: ./.github/workflows/reusable-npm-publication.yml
+    uses: $/.github/workflows/reusable-npm-publication.yml
     with:
       # Uses a dry run, which does all publication steps except the upload and needs no credentials.
       publish-command: npm publish --dry-run

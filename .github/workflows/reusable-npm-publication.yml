@@ -30,7 +30,8 @@ on:
         default: ubuntu-latest
       pnpm-version:
         description: >-
-          Version of pnpm to install the dependencies from pnpm-lock.yaml.
+          Version of pnpm that installs the dependencies from pnpm-lock.yaml, such as "12" or "12.25".
+          The job uses the pnpm release that the catalog pins, and fails when this version does not match it.
           When empty, npm installs the dependencies from package-lock.json.
         type: string
         required: false
@@ -60,9 +61,8 @@ on:
         default: 20
       workflow-parts-version:
         description: >-
-          GitHub workflow parts version (branch/tag/SHA).
-          Use the same version as the one that calls this reusable workflow.
-          Ignored when this repository is the caller, because it tests the actions of the current commit.
+          Not read: the workflow parts come from the commit of this workflow that the caller pinned.
+          Kept so that a caller that still passes it does not fail.
         type: string
         required: false
         default: "main"
@@ -92,14 +92,6 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           persist-credentials: false
-      - name: Checkout workflow parts
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
-        with:
-          repository: devpro/github-workflow-parts
-          # Uses the current commit when this repository is the caller, so that the CI tests the actions of that commit.
-          ref: ${{ github.repository == 'devpro/github-workflow-parts' && github.sha || inputs.workflow-parts-version }}
-          path: workflow-parts
-          persist-credentials: false
       - name: Setup Node.js
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce  # v7.2.0
         with:
@@ -109,16 +101,19 @@ jobs:
           scope: ${{ inputs.scope }}
           # Disables the cache, because it could contain files from another branch.
           package-manager-cache: false
-      # Installs pnpm with npm, so that no third-party action is necessary.
       - name: Setup pnpm
+        if: inputs.pnpm-version != ''
+        uses: $/actions/pnpm/setup
+      # stops here when the caller expects another pnpm, because a lockfile from another major version can install other packages
+      - name: Check the pnpm version
         if: inputs.pnpm-version != ''
         env:
           PNPM_VERSION: ${{ inputs.pnpm-version }}
         run: |
-          # Skips the install when the image already has this version, as in some container jobs.
-          current=$(pnpm --version 2>/dev/null || true)
+          current=$(pnpm --version)
           if [[ "$current" != "$PNPM_VERSION" && "$current" != "$PNPM_VERSION".* ]]; then
-            npm install --global "pnpm@${PNPM_VERSION}"
+            echo "::error::pnpm-version is ${PNPM_VERSION}, but the workflow parts installed pnpm ${current}"
+            exit 1
           fi
       - name: Install dependencies
         env:
@@ -141,7 +136,7 @@ jobs:
       # For npmjs.org, npm gets the short-lived OIDC token of trusted publishing.
       - name: Publish the package
         id: publish
-        uses: ./workflow-parts/actions/npm/publish
+        uses: $/actions/npm/publish
         with:
           publish-command: ${{ inputs.publish-command }}
           working-directory: ${{ inputs.working-directory }}

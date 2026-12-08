@@ -1,5 +1,8 @@
-# Ignores the root user finding of the base container fixture until a date in the future.
+# Ignores the findings that the container fixtures have on purpose, until a date in the future.
 misconfigurations:
   - id: DS-0002
-    statement: The base container fixture runs as root on purpose
+    statement: The container fixtures run as root on purpose
+    expired_at: 2099-12-31
+  - id: DS-0001
+    statement: The derived container fixture defaults to a latest base that no registry has, so that a build fails when it does not use the base of the run
     expired_at: 2099-12-31

@@ -57,9 +57,8 @@ on:
         default: ""
       workflow-parts-version:
         description: >-
-          GitHub workflow parts version (branch/tag/SHA).
-          Use the same version as the one that calls this reusable workflow.
-          Ignored when this repository is the caller, because it tests the actions of the current commit.
+          Not read: the workflow parts come from the commit of this workflow that the caller pinned.
+          Kept so that a caller that still passes it does not fail.
         type: string
         required: false
         default: "main"
@@ -84,22 +83,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           persist-credentials: false
-      - name: Checkout workflow parts
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
-        with:
-          repository: devpro/github-workflow-parts
-          # Uses the current commit when this repository is the caller, so that the CI tests the actions of that commit.
-          ref: ${{ github.repository == 'devpro/github-workflow-parts' && github.sha || inputs.workflow-parts-version }}
-          path: workflow-parts
-          persist-credentials: false
-      # Excludes the workflow parts from git, because Sonar skips the files that git ignores.
-      - name: Leave workflow parts out of git
-        working-directory: .
-        run: |
-          exclude="$(git rev-parse --git-path info/exclude)"
-          mkdir -p "$(dirname "$exclude")"
-          echo "/workflow-parts/" >> "$exclude"
-      # Lists only tracked files, to exclude the workflow parts, the .terraform folders and the files that git ignores.
+      # Lists only tracked files, to exclude the .terraform folders and the files that git ignores.
       # Treats a directory in a modules folder as a module, and all other directories as root configurations.
       - name: Find Terraform configurations
         run: |
@@ -119,7 +103,7 @@ jobs:
         env:
           INPUT_WORKING_DIRECTORY: ${{ inputs.working-directory }}
       - name: Install terraform
-        uses: ./workflow-parts/actions/terraform/setup
+        uses: $/actions/terraform/setup
       # Runs each check even when the previous check fails, so that one run reports all problems.
       - name: Check Terraform format
         if: success() || failure()
@@ -208,7 +192,7 @@ jobs:
       # Scans the Go version and the modules of each provider, because a provider runs with the credentials of the deployment.
       - name: Scan providers with Trivy
         if: success() || failure()
-        uses: ./workflow-parts/actions/trivy/scan
+        uses: $/actions/trivy/scan
         with:
           scan-type: rootfs
           target: ${{ runner.temp }}/terraform-plugin-cache
@@ -255,7 +239,6 @@ jobs:
         if: success() || failure()
         run: |
           pipx run --spec checkov==3.4.14 checkov -d . \
-            --skip-path workflow-parts \
             --soft-fail \
             --output cli --output sarif \
             --output-file-path console,results.sarif
@@ -274,7 +257,7 @@ jobs:
           key: tflint-${{ hashFiles('**/.tflint.hcl') }}
       - name: Setup TFLint
         if: success() || failure()
-        uses: ./workflow-parts/actions/tflint/setup
+        uses: $/actions/tflint/setup
         with:
           # ref. https://github.com/terraform-linters/tflint/releases
           tflint-version: v0.66.0
@@ -361,11 +344,10 @@ jobs:
       # Sets the target, because an action step does not use the default working directory.
       - name: Run Trivy IaC scan
         if: success() || failure()
-        uses: ./workflow-parts/actions/trivy/scan
+        uses: $/actions/trivy/scan
         with:
           scan-type: config
           target: ${{ inputs.working-directory }}
-          skip-dirs: workflow-parts
           format: sarif
           output-file: trivy-results.sarif
           severity: ${{ inputs.severity }}
@@ -382,7 +364,7 @@ jobs:
       # Runs also when a check fails, so that one run reports all problems.
       - name: Analyze with Sonar
         if: ${{ (success() || failure()) && inputs.sonar-enabled }}
-        uses: ./workflow-parts/actions/sonar/scan
+        uses: $/actions/sonar/scan
         with:
           host-url: ${{ inputs.sonar-host-url }}
           organization: ${{ inputs.sonar-organization }}

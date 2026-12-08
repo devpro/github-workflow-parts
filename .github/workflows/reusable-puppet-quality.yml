@@ -74,9 +74,8 @@ on:
         default: ""
       workflow-parts-version:
         description: >-
-          GitHub workflow parts version (branch/tag/SHA).
-          Use the same version as the one that calls this reusable workflow.
-          Ignored when this repository is the caller, because it tests the actions of the current commit.
+          Not read: the workflow parts come from the commit of this workflow that the caller pinned.
+          Kept so that a caller that still passes it does not fail.
         type: string
         required: false
         default: "main"
@@ -106,41 +105,33 @@ jobs:
         if: ${{ runner.os == 'Windows' }}
         shell: bash
         run: git config --global core.autocrlf false
-      # clones the module next to the workflow parts, because the checks of a module read every file of its folder
+      # clones the module into a folder of its own, because the checks of a module read every file of its folder
       - name: Clone repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           path: source
           persist-credentials: false
-      - name: Checkout workflow parts
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
-        with:
-          repository: devpro/github-workflow-parts
-          # Uses the current commit when this repository is the caller, so that the CI tests the actions of that commit.
-          ref: ${{ github.repository == 'devpro/github-workflow-parts' && github.sha || inputs.workflow-parts-version }}
-          path: workflow-parts
-          persist-credentials: false
       - name: Setup Bundler and install the gems
         id: gems
-        uses: ./workflow-parts/actions/bundler/setup
+        uses: $/actions/bundler/setup
         with:
           working-directory: source/${{ inputs.working-directory }}
           gemfile: ${{ inputs.gemfile }}
       - name: Check the module
-        uses: ./workflow-parts/actions/puppet/check
+        uses: $/actions/puppet/check
         with:
           working-directory: source/${{ inputs.working-directory }}
       # Runs also when a check fails, so that one run reports all problems.
       - name: Apply the examples
         if: ${{ !cancelled() && steps.gems.outcome == 'success' && inputs.acceptance-enabled }}
-        uses: ./workflow-parts/actions/puppet/apply
+        uses: $/actions/puppet/apply
         with:
           working-directory: source/${{ inputs.working-directory }}
       # Scans the installed gems, because the checks and the acceptance test run their code on the runner.
       # Scans only on Linux, because the Trivy action runs only there.
       - name: Scan the gems with Trivy
         if: ${{ !cancelled() && steps.gems.outcome == 'success' && runner.os == 'Linux' }}
-        uses: ./workflow-parts/actions/trivy/scan
+        uses: $/actions/trivy/scan
         with:
           scan-type: rootfs
           target: ${{ runner.temp }}/bundle
@@ -152,7 +143,7 @@ jobs:
       # Analyzes only on Linux, because the Sonar action runs only there, and one analysis covers the code.
       - name: Analyze with Sonar
         if: ${{ !cancelled() && steps.gems.outcome == 'success' && inputs.sonar-enabled && runner.os == 'Linux' }}
-        uses: ./workflow-parts/actions/sonar/scan
+        uses: $/actions/sonar/scan
         with:
           host-url: ${{ inputs.sonar-host-url }}
           organization: ${{ inputs.sonar-organization }}

@@ -36,6 +36,7 @@ declare -A SOURCES=(
   [mongodb-server-version]="mongodb"
   [mongosh-version]="github mongodb-js/mongosh"
   [opengrep-version]="github opengrep/opengrep"
+  [pnpm-version]="github pnpm/pnpm"
   [reportgenerator-version]="nuget dotnet-reportgenerator-globaltool"
   [scanner-version]="github SonarSource/sonar-scanner-cli"
   [shellcheck-version]="github koalaman/shellcheck"

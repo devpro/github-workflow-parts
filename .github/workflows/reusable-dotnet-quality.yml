@@ -111,9 +111,8 @@ on:
         default: ""
       workflow-parts-version:
         description: >-
-          GitHub workflow parts version (branch/tag/SHA).
-          Use the same version as the one that calls this reusable workflow.
-          Ignored when this repository is the caller, because it tests the actions of the current commit.
+          Not read: the workflow parts come from the commit of this workflow that the caller pinned.
+          Kept so that a caller that still passes it does not fail.
         type: string
         required: false
         default: main
@@ -179,22 +178,14 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-      - name: Checkout workflow parts
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
-        with:
-          repository: devpro/github-workflow-parts
-          # Uses the current commit when this repository is the caller, so that the CI tests the actions of that commit.
-          ref: ${{ github.repository == 'devpro/github-workflow-parts' && github.sha || inputs.workflow-parts-version }}
-          path: workflow-parts
-          persist-credentials: false
       - name: Install .NET & lint
-        uses: ./workflow-parts/actions/dotnet/install-lint-restore
+        uses: $/actions/dotnet/install-lint-restore
         with:
           dotnet-version: ${{ inputs.dotnet-version }}
           working-directory: ${{ inputs.working-directory }}
       - name: Start MongoDB
         if: ${{ inputs.mongodb-enabled }}
-        uses: ./workflow-parts/actions/mongodb/start
+        uses: $/actions/mongodb/start
         with:
           replica-set: rs0
           mongodb-version: ${{ inputs.mongodb-version }}
@@ -207,13 +198,13 @@ jobs:
         run: eval "$CUSTOM_COMMANDS"
       - name: Build & test
         if: ${{ ! inputs.sonar-enabled }}
-        uses: ./workflow-parts/actions/dotnet/build-test
+        uses: $/actions/dotnet/build-test
         with:
           dotnet-test-args: ${{ inputs.dotnet-test-args }}
           working-directory: ${{ inputs.working-directory }}
       - name: Build, test & analyze
         if: ${{ inputs.sonar-enabled }}
-        uses: ./workflow-parts/actions/dotnet/build-test-sonar
+        uses: $/actions/dotnet/build-test-sonar
         with:
           dotnet-test-args: ${{ inputs.dotnet-test-args }}
           working-directory: ${{ inputs.working-directory }}
@@ -228,23 +219,20 @@ jobs:
       - name: Check license compliance with FOSSA
         # Runs only when the caller enables it, because a run without an API key or without access to FOSSA cannot do this check.
         if: ${{ inputs.fossa-enabled }}
-        uses: ./workflow-parts/actions/fossa/analyze
+        uses: $/actions/fossa/analyze
         # https://status.fossa.com/
         continue-on-error: true
         timeout-minutes: 3
         with:
           api-key: "${{ secrets.fossa-api-key }}"
-          # Excludes the workflow parts, because they are not part of the code.
-          exclude-paths: workflow-parts
           run-tests: ${{ inputs.fossa-test && github.event_name == 'pull_request' }}
           test-diff-revision: ${{ github.event.pull_request.base.sha }}
           report-file: report/fossa.html
           working-directory: ${{ inputs.working-directory }}
       - name: Generate SBOM with Syft
-        uses: ./workflow-parts/actions/syft/generate-sbom
+        uses: $/actions/syft/generate-sbom
         continue-on-error: true
         with:
-          exclude-paths: workflow-parts
           target-path: ${{ inputs.working-directory }}
       - name: Archive test results
         if: always()

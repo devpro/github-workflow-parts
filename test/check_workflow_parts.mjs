@@ -25,6 +25,8 @@ const UNTESTED_PARTS = {
 
 // Lists the inputs that are kept but not used, because a caller fails when it passes an input that is not declared.
 const RESERVED_INPUTS = {}
+// Lists the inputs that every reusable workflow keeps but does not use, for the same reason.
+const RESERVED_IN_EVERY_WORKFLOW = ['workflow-parts-version']
 
 const TEXT_SUFFIXES = new Set(['.cs', '.csproj', '.hcl', '.js', '.json', '.mjs', '.md', '.pp', '.rb', '.sh', '.tf', '.yaml', '.yml', ''])
 const DASHES = [String.fromCodePoint(0x2013), String.fromCodePoint(0x2014)]
@@ -145,7 +147,7 @@ function checkInputsAreUsed(name, content, declared, kind, pattern) {
   const code = lines(content).filter((line) => !line.trimStart().startsWith('#')).join('\n')
   const used = new Set([...code.matchAll(pattern)].map((match) => match[1]))
   const names = new Set(Object.keys(declared))
-  const reserved = kind === 'input' ? new Set(RESERVED_INPUTS[name] ?? []) : new Set()
+  const reserved = kind === 'input' ? new Set([...RESERVED_IN_EVERY_WORKFLOW, ...(RESERVED_INPUTS[name] ?? [])]) : new Set()
   for (const missing of [...used].filter((input) => !names.has(input)).sort()) {
     fail(name, `references the ${kind} '${missing}', but does not declare it`)
   }
@@ -203,10 +205,9 @@ function checkReusableWorkflow(path) {
   checkInputsAreUsed(name, content, mapping(call.secrets), 'secret', SECRET_REFERENCE)
   for (const step of stepsOf(document)) {
     const options = mapping(step.with)
-    if (options.repository === SELF_REPOSITORY) {
-      // Requires this ref, because without it the CI tests the workflow parts of the default branch instead of the commit.
-      const expected = `github.repository == '${SELF_REPOSITORY}' && github.sha || inputs.workflow-parts-version`
-      if (!text(options.ref).includes(expected)) fail(name, `checks out the workflow parts without '${expected}' as ref`)
+    // refuses a checkout of the catalog, because '$/' already gives its actions at the commit that the caller pinned
+    if (options.repository === SELF_REPOSITORY || options.path === 'workflow-parts') {
+      fail(name, "checks out the workflow parts: call their actions with '$/actions/...' instead")
     }
   }
 }
@@ -299,10 +300,7 @@ function shellcheckScripts(files) {
 
 // Converts a local reference to the path of the action or workflow in this repository.
 function localTarget(uses) {
-  for (const prefix of ['./workflow-parts/', './']) {
-    if (uses.startsWith(prefix)) return uses.slice(prefix.length).replace(/\/+$/, '')
-  }
-  return null
+  return uses.startsWith('$/') ? uses.slice(2).replace(/\/+$/, '') : null
 }
 
 const callers = (document) => [...stepsOf(document), ...Object.values(mapping(document.jobs)).filter(isObject)].filter((item) => 'uses' in item)
@@ -317,6 +315,11 @@ function checkReferences(path, document) {
   for (const item of callers(document)) {
     const uses = text(item.uses)
     const target = localTarget(uses)
+    // requires the self-repository syntax, because a path from the workspace can load an action that an earlier step wrote there
+    if (uses.startsWith('./')) {
+      fail(name, `uses '${uses}': use '$/${uses.slice(2)}' instead`)
+      continue
+    }
     if (target === null) {
       // Accepts only first-party actions, because the actions of this repository download other tools and verify their checksum.
       if (!ACTION_REFERENCE.test(uses)) fail(name, `uses '${uses}', but only local actions and first-party actions pinned to a commit SHA are permitted`)

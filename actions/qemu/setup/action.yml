@@ -21,7 +21,7 @@ runs:
         # Selects the package by what apt has, because qemu-user-static is a virtual package since QEMU 9.1 (Ubuntu 26.04).
         # apt cannot install a virtual package, and qemu-user now contains the static binaries.
         package=qemu-user-static
-        if apt-cache show --no-all-versions qemu-user-binfmt | grep -q '^Provides:.*\bqemu-user-static\b'; then
+        if grep -q '^Provides:.*\bqemu-user-static\b' <<< "$(apt-cache show --no-all-versions qemu-user-binfmt)"; then
           package=qemu-user-binfmt
         fi
         sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends "$package"

@@ -27,13 +27,13 @@ A consumer workflow is a few `uses:` of reusable workflows with inputs, no hand 
 
 1. `git rev-parse --abbrev-ref HEAD`: commit on the current branch, unless it is `main`, where a feature branch comes first.
 2. Strip any UTF-8 byte order mark from tracked files and set `.editorconfig` `charset = utf-8-bom` to `utf-8`, in a commit of its own.
-3. Replace `.github/workflows` jobs with the reusable workflows, every `uses:` and `workflow-parts-version` on the same full SHA.
+3. Replace `.github/workflows` jobs with the reusable workflows, every `uses:` on a full SHA, without `workflow-parts-version`, which the workflows no longer read.
 4. Change one repository first, show its diff, wait, then do the others.
 5. Commit, then `istarci wait`, and fix what fails before moving on.
 
 ### Bump pass
 
-1. Replace the old SHA with the new one in every `uses:` and `workflow-parts-version` of each repository.
+1. Replace the old SHA with the new one in every `uses:` of each repository, and remove any `workflow-parts-version`.
 2. Commit "Use workflow parts *short sha*, ..." stating what the new commit brings, then `istarci wait` repository by repository.
 3. A failure from a new check (a vulnerability found by an image scan) is fixed in its own commit, in the same pass.
 

@@ -68,9 +68,8 @@ on:
         default: .trivyignore.yaml
       workflow-parts-version:
         description: >-
-          GitHub workflow parts version (branch/tag/SHA).
-          Use the same version as the one that calls this reusable workflow.
-          Ignored when this repository is the caller, because it tests the actions of the current commit.
+          Not read: the workflow parts come from the commit of this workflow that the caller pinned.
+          Kept so that a caller that still passes it does not fail.
         type: string
         required: false
         default: "main"
@@ -96,16 +95,8 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           persist-credentials: false
-      - name: Checkout workflow parts
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
-        with:
-          repository: devpro/github-workflow-parts
-          # Uses the current commit when this repository is the caller, so that the CI tests the actions of that commit.
-          ref: ${{ github.repository == 'devpro/github-workflow-parts' && github.sha || inputs.workflow-parts-version }}
-          path: workflow-parts
-          persist-credentials: false
       # copies the definition into a folder of its own, because Trivy scans every file of a folder,
-      # and the workspace also holds the workflow parts and their test definitions
+      # and the folder of the definition can hold other files, such as test definitions
       - name: Copy the image definition
         id: definition
         if: inputs.definition-scan
@@ -118,7 +109,7 @@ jobs:
           IMAGE_DEFINITION: ${{ inputs.image-definition }}
       - name: Scan the image definition with Trivy
         if: inputs.definition-scan
-        uses: ./workflow-parts/actions/trivy/scan
+        uses: $/actions/trivy/scan
         with:
           scan-type: config
           target: ${{ steps.definition.outputs.folder }}
@@ -153,7 +144,7 @@ jobs:
       # Fails the job for each vulnerability that has one of the given severities and a fix.
       # The ignore file can exclude a vulnerability until a given date.
       - name: Scan container image with Trivy
-        uses: ./workflow-parts/actions/trivy/scan
+        uses: $/actions/trivy/scan
         with:
           scan-type: image
           target: ${{ env.IMAGE_REF }}
