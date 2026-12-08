@@ -86,7 +86,7 @@ jobs:
         working-directory: ${{ inputs.working-directory }}
     services:
       tfbackend:
-        image: devprofr/terraform-backend-mongodb:1.3.44836035133
+        image: devprofr/terraform-backend-mongodb:1.3.44836035133@sha256:077da20075d382b3377677e59b0d9036cb64520b8db3f87980c2adc7751a3a47
         env:
           Application__IsHttpsRedirectionEnabled: false
           ConnectionStrings__MongoDb: ${{ secrets.tfbackend-connstring }}
