@@ -8,7 +8,7 @@ inputs:
   task-version:
     description: Version of Task to install (check latest from https://github.com/go-task/task/releases)
     required: false
-    default: "v3.54.0"
+    default: "v3.55.0"
 
 runs:
   using: "composite"

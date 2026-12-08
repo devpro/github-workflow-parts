@@ -57,14 +57,6 @@ on:
         type: number
         required: false
         default: 30
-      workflow-parts-version:
-        description: >-
-          GitHub workflow parts version (branch/tag/SHA).
-          Use the same version as the one that calls this reusable workflow.
-          Ignored when this repository is the caller, because it tests the actions of the current commit.
-        type: string
-        required: false
-        default: "main"
       working-directory:
         description: Working directory
         type: string
@@ -107,21 +99,12 @@ jobs:
         with:
           fetch-depth: ${{ inputs.fetch-depth }}
           persist-credentials: false
-      - name: Checkout workflow parts
-        if: inputs.task-enabled
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
-        with:
-          repository: devpro/github-workflow-parts
-          # Uses the current commit when this repository is the caller, so that the CI tests the actions of that commit.
-          ref: ${{ github.repository == 'devpro/github-workflow-parts' && github.sha || inputs.workflow-parts-version }}
-          path: workflow-parts
-          persist-credentials: false
       - name: Setup Task
         if: inputs.task-enabled
-        uses: ./workflow-parts/actions/task/setup
+        uses: $/actions/task/setup
       - name: Setup Node.js
         if: inputs.node-version != ''
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1  # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce  # v7.2.0
         with:
           node-version: ${{ inputs.node-version }}
           # Enables the npm cache only when a lock file exists, because the cache key uses it.

@@ -1,0 +1,7 @@
+# ignores the self-repository syntax ($/...), because actionlint 1.7.12 is older than it and reads it as a remote reference without a ref
+# test/check_workflow_parts.mjs checks these references and their inputs instead
+paths:
+  .github/workflows/**/*.{yml,yaml}:
+    ignore:
+      - 'specifying action "\$/[^"]+" in invalid format'
+      - 'reusable workflow call "\$/[^"]+" at "uses" is not following the format'

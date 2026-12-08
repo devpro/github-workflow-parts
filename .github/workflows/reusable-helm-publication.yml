@@ -33,14 +33,6 @@ on:
         type: number
         required: false
         default: 30
-      workflow-parts-version:
-        description: >-
-          GitHub workflow parts version (branch/tag/SHA).
-          Use the same version as the one that calls this reusable workflow.
-          Ignored when this repository is the caller, because it tests the actions of the current commit.
-        type: string
-        required: false
-        default: "main"
     outputs:
       page-url:
         description: URL of the chart repository
@@ -66,20 +58,10 @@ jobs:
           fetch-depth: 0
           # Does not keep the credentials, because chart-releaser pushes with a token in the URL.
           persist-credentials: false
-      - name: Checkout workflow parts
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
-        with:
-          repository: devpro/github-workflow-parts
-          # Uses the current commit when this repository is the caller, so that the CI tests the actions of that commit.
-          ref: ${{ github.repository == 'devpro/github-workflow-parts' && github.sha || inputs.workflow-parts-version }}
-          path: workflow-parts
-          persist-credentials: false
-      - name: Exclude workflow parts from the repository
-        run: echo "/workflow-parts/" >> .git/info/exclude
       - name: Setup Helm
-        uses: ./workflow-parts/actions/helm/setup
+        uses: $/actions/helm/setup
       - name: Setup chart-releaser
-        uses: ./workflow-parts/actions/chart-releaser/setup
+        uses: $/actions/chart-releaser/setup
       # Adds each repository with a generated name, because Helm finds the repository of a dependency by its URL.
       - name: Add the repositories of the chart dependencies
         env:
@@ -149,7 +131,7 @@ jobs:
           persist-credentials: false
       - name: Setup helm-repo-html
         if: hashFiles('pages-site/index.tpl') != ''
-        uses: ./workflow-parts/actions/helm-repo-html/setup
+        uses: $/actions/helm-repo-html/setup
       - name: Render the index page
         if: hashFiles('pages-site/index.tpl') != ''
         working-directory: pages-site

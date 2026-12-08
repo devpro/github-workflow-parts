@@ -31,14 +31,6 @@ on:
         type: string
         required: false
         default: "Gemfile"
-      workflow-parts-version:
-        description: >-
-          GitHub workflow parts version (branch/tag/SHA).
-          Use the same version as the one that calls this reusable workflow.
-          Ignored when this repository is the caller, because it tests the actions of the current commit.
-        type: string
-        required: false
-        default: "main"
     outputs:
       published:
         description: Set to "true" when the run released the version, or "false" when it was already released
@@ -60,19 +52,11 @@ jobs:
       release-url: ${{ steps.release.outputs.release-url || steps.version.outputs.release-url }}
       version: ${{ steps.version.outputs.version }}
     steps:
-      # clones the module next to the workflow parts, so that the package has no file of the workflow parts
+      # clones the module into a folder of its own, so that the package has only the files of the module
       - name: Clone repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           path: source
-          persist-credentials: false
-      - name: Checkout workflow parts
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
-        with:
-          repository: devpro/github-workflow-parts
-          # Uses the current commit when this repository is the caller, so that the CI tests the actions of that commit.
-          ref: ${{ github.repository == 'devpro/github-workflow-parts' && github.sha || inputs.workflow-parts-version }}
-          path: workflow-parts
           persist-credentials: false
       # Stops before the build when the version is released, so that a run creates no attestation for a package that it does not publish.
       - name: Find the release of the version
@@ -102,7 +86,7 @@ jobs:
           } >> "$GITHUB_OUTPUT"
       - name: Setup Bundler and install the gems
         if: steps.version.outputs.released == 'false'
-        uses: ./workflow-parts/actions/bundler/setup
+        uses: $/actions/bundler/setup
         with:
           working-directory: source/${{ inputs.working-directory }}
           gemfile: ${{ inputs.gemfile }}
@@ -110,7 +94,7 @@ jobs:
       - name: Build the package
         id: package
         if: steps.version.outputs.released == 'false'
-        uses: ./workflow-parts/actions/puppet/package
+        uses: $/actions/puppet/package
         with:
           working-directory: source/${{ inputs.working-directory }}
           output-directory: ${{ runner.temp }}/pkg
@@ -135,7 +119,7 @@ jobs:
       - name: Publish the release
         id: release
         if: steps.version.outputs.released == 'false'
-        uses: ./workflow-parts/actions/github-release/publish
+        uses: $/actions/github-release/publish
         with:
           tag: ${{ steps.version.outputs.tag }}
           files: |

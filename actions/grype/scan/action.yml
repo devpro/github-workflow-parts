@@ -33,6 +33,8 @@ runs:
     - name: Install Grype
       shell: pwsh
       env:
+        # stops the usage data that PowerShell sends to Microsoft at each start
+        POWERSHELL_TELEMETRY_OPTOUT: "1"
         GRYPE_VERSION: ${{ inputs.grype-version }}
       run: |
         $ErrorActionPreference = 'Stop'
@@ -70,6 +72,7 @@ runs:
     - name: Scan container image with Grype
       shell: pwsh
       env:
+        POWERSHELL_TELEMETRY_OPTOUT: "1"
         IMAGE: ${{ inputs.image }}
         IMAGE_PATH: ${{ inputs.image-path }}
         FAIL_ON: ${{ inputs.fail-on }}

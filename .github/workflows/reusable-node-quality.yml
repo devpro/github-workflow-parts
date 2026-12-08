@@ -30,11 +30,18 @@ on:
         default: Quality
       mongodb-enabled:
         description: >-
-          Start a local MongoDB server on 127.0.0.1:27017 before lint, build and test, with mongosh on the path.
+          Start a local MongoDB server on 127.0.0.1 before lint, build and test, with mongosh on the path.
           Uses the single-node replica set rs0, because transactions require a replica set.
         type: boolean
         required: false
         default: false
+      mongodb-port:
+        description: >-
+          Port of the MongoDB server when mongodb-enabled is true.
+          Uses 27017 when empty, so that a caller can pass a variable that is not set everywhere.
+        type: string
+        required: false
+        default: ""
       mongodb-version:
         description: >-
           Version of the MongoDB server (for example an 8.0 version) when mongodb-enabled is true.
@@ -54,7 +61,8 @@ on:
         default: ubuntu-latest
       pnpm-version:
         description: >-
-          Version of pnpm to install the dependencies from pnpm-lock.yaml.
+          Version of pnpm that installs the dependencies from pnpm-lock.yaml, such as "12" or "12.25".
+          The job uses the pnpm release that the catalog pins, and fails when this version does not match it.
           When empty, npm installs the dependencies from package-lock.json.
         type: string
         required: false
@@ -125,14 +133,6 @@ on:
         type: number
         required: false
         default: 60
-      workflow-parts-version:
-        description: >-
-          GitHub workflow parts version (branch/tag/SHA).
-          Use the same version as the one that calls this reusable workflow.
-          Ignored when this repository is the caller, because it tests the actions of the current commit.
-        type: string
-        required: false
-        default: main
       working-directory:
         description: Directory that contains the package.json and the lock file
         type: string
@@ -152,6 +152,9 @@ on:
 jobs:
   node-quality:
     name: ${{ inputs.job-name }}
+    # grants only read access to the repository, so that a caller that grants more does not give it to the steps of this job
+    permissions:
+      contents: read
     runs-on: ${{ inputs.operating-system }}
     timeout-minutes: ${{ inputs.timeout-minutes }}
     defaults:
@@ -187,40 +190,27 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-      - name: Checkout workflow parts
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
-        with:
-          repository: devpro/github-workflow-parts
-          # Uses the current commit when this repository is the caller, so that the CI tests the actions of that commit.
-          ref: ${{ github.repository == 'devpro/github-workflow-parts' && github.sha || inputs.workflow-parts-version }}
-          path: workflow-parts
-          persist-credentials: false
-      # Excludes the workflow parts from git, because Sonar skips the files that git ignores.
-      # This does not replace the exclusions of the project.
-      - name: Leave workflow parts out of git
-        working-directory: .
-        run: |
-          exclude="$(git rev-parse --git-path info/exclude)"
-          mkdir -p "$(dirname "$exclude")"
-          echo "/workflow-parts/" >> "$exclude"
       - name: Setup Node.js
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1  # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce  # v7.2.0
         with:
           node-version: ${{ inputs.node-version }}
           # Enables the npm cache only when a lock file exists, because the cache key uses it.
           cache: ${{ inputs.pnpm-version == '' && hashFiles(format('{0}/package-lock.json', inputs.working-directory)) != '' && 'npm' || '' }}
           cache-dependency-path: ${{ inputs.working-directory }}/package-lock.json
-      # Installs pnpm with npm, so that no third-party action is necessary.
       - name: Setup pnpm
+        if: inputs.pnpm-version != ''
+        uses: $/actions/pnpm/setup
+      # stops here when the caller expects another pnpm, because a lockfile from another major version can install other packages
+      - name: Check the pnpm version
         id: pnpm
         if: inputs.pnpm-version != ''
         env:
           PNPM_VERSION: ${{ inputs.pnpm-version }}
         run: |
-          # Skips the install when the image already has this version, as in some container jobs.
-          current=$(pnpm --version 2>/dev/null || true)
+          current=$(pnpm --version)
           if [[ "$current" != "$PNPM_VERSION" && "$current" != "$PNPM_VERSION".* ]]; then
-            npm install --global "pnpm@${PNPM_VERSION}"
+            echo "::error::pnpm-version is ${PNPM_VERSION}, but the workflow parts installed pnpm ${current}"
+            exit 1
           fi
           echo "store-path=$(pnpm store path --silent)" >> "$GITHUB_OUTPUT"
       - name: Cache pnpm store
@@ -248,27 +238,24 @@ jobs:
           fi
       - name: Install Playwright browsers
         if: steps.install.outputs.playwright == 'true'
-        uses: ./workflow-parts/actions/playwright/install
+        uses: $/actions/playwright/install
         with:
           working-directory: ${{ inputs.working-directory }}
       - name: Setup Task
         if: ${{ inputs.task-enabled }}
-        uses: ./workflow-parts/actions/task/setup
+        uses: $/actions/task/setup
       - name: Setup Terraform
         if: inputs.terraform-version != ''
-        uses: ./workflow-parts/actions/terraform/setup
+        uses: $/actions/terraform/setup
         with:
           terraform-version: ${{ inputs.terraform-version }}
       - name: Start MongoDB
         if: ${{ inputs.mongodb-enabled }}
-        uses: ./workflow-parts/actions/mongodb/start
+        uses: $/actions/mongodb/start
         with:
           replica-set: rs0
           mongodb-version: ${{ inputs.mongodb-version }}
-      # Moves the workflow parts, so that the scripts lint, format and test only the repository.
-      - name: Set aside workflow parts
-        working-directory: .
-        run: mv workflow-parts "${RUNNER_TEMP}/workflow-parts"
+          port: ${{ inputs.mongodb-port }}
       - name: Lint
         env:
           PACKAGE_MANAGER: ${{ inputs.pnpm-version != '' && 'pnpm' || 'npm' }}
@@ -289,12 +276,9 @@ jobs:
           CUSTOM_TESTS: ${{ inputs.custom-tests }}
         # Runs the shell code from a variable, so that GitHub does not paste it into the script.
         run: eval "$CUSTOM_TESTS"
-      - name: Bring back workflow parts
-        working-directory: .
-        run: mv "${RUNNER_TEMP}/workflow-parts" workflow-parts
       - name: Analyze with Sonar
         if: ${{ inputs.sonar-enabled }}
-        uses: ./workflow-parts/actions/sonar/scan
+        uses: $/actions/sonar/scan
         with:
           coverage-paths: ${{ inputs.sonar-coverage-paths }}
           cpd-exclusions: ${{ inputs.sonar-cpd-exclusions }}
@@ -308,23 +292,20 @@ jobs:
       - name: Check license compliance with FOSSA
         # Runs only when the caller enables it, because a run without an API key or without access to FOSSA cannot do this check.
         if: ${{ inputs.fossa-enabled }}
-        uses: ./workflow-parts/actions/fossa/analyze
+        uses: $/actions/fossa/analyze
         # https://status.fossa.com/
         continue-on-error: true
         timeout-minutes: 3
         with:
           api-key: "${{ secrets.fossa-api-key }}"
-          # Excludes the workflow parts, because they are not part of the code.
-          exclude-paths: workflow-parts
           run-tests: ${{ inputs.fossa-test && github.event_name == 'pull_request' }}
           test-diff-revision: ${{ github.event.pull_request.base.sha }}
           report-file: report/fossa.html
           working-directory: ${{ inputs.working-directory }}
       - name: Generate SBOM with Syft
-        uses: ./workflow-parts/actions/syft/generate-sbom
+        uses: $/actions/syft/generate-sbom
         continue-on-error: true
         with:
-          exclude-paths: workflow-parts
           target-path: ${{ inputs.working-directory }}
       - name: Archive test results
         if: always()

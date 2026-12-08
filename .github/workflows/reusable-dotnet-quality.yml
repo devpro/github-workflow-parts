@@ -35,11 +35,18 @@ on:
         default: false
       mongodb-enabled:
         description: >-
-          Start a local MongoDB server on 127.0.0.1:27017 before build and test, with mongosh on the path.
+          Start a local MongoDB server on 127.0.0.1 before build and test, with mongosh on the path.
           Uses the single-node replica set rs0, because transactions require a replica set.
         type: boolean
         required: false
         default: false
+      mongodb-port:
+        description: >-
+          Port of the MongoDB server when mongodb-enabled is true.
+          Uses 27017 when empty, so that a caller can pass a variable that is not set everywhere.
+        type: string
+        required: false
+        default: ""
       mongodb-version:
         description: >-
           Version of the MongoDB server (for example an 8.0 version) when mongodb-enabled is true.
@@ -102,14 +109,6 @@ on:
         type: string
         required: false
         default: ""
-      workflow-parts-version:
-        description: >-
-          GitHub workflow parts version (branch/tag/SHA).
-          Use the same version as the one that calls this reusable workflow.
-          Ignored when this repository is the caller, because it tests the actions of the current commit.
-        type: string
-        required: false
-        default: main
       working-directory:
         description: Working directory
         type: string
@@ -129,6 +128,9 @@ on:
 jobs:
   dotnet-quality:
     name: ${{ inputs.job-name }}
+    # grants only read access to the repository, so that a caller that grants more does not give it to the steps of this job
+    permissions:
+      contents: read
     runs-on: ${{ inputs.operating-system }}
     timeout-minutes: ${{ inputs.timeout-minutes }}
     defaults:
@@ -169,25 +171,18 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-      - name: Checkout workflow parts
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
-        with:
-          repository: devpro/github-workflow-parts
-          # Uses the current commit when this repository is the caller, so that the CI tests the actions of that commit.
-          ref: ${{ github.repository == 'devpro/github-workflow-parts' && github.sha || inputs.workflow-parts-version }}
-          path: workflow-parts
-          persist-credentials: false
       - name: Install .NET & lint
-        uses: ./workflow-parts/actions/dotnet/install-lint-restore
+        uses: $/actions/dotnet/install-lint-restore
         with:
           dotnet-version: ${{ inputs.dotnet-version }}
           working-directory: ${{ inputs.working-directory }}
       - name: Start MongoDB
         if: ${{ inputs.mongodb-enabled }}
-        uses: ./workflow-parts/actions/mongodb/start
+        uses: $/actions/mongodb/start
         with:
           replica-set: rs0
           mongodb-version: ${{ inputs.mongodb-version }}
+          port: ${{ inputs.mongodb-port }}
       - name: Run optional custom commands
         if: ${{ inputs.custom-commands != '' }}
         env:
@@ -196,13 +191,13 @@ jobs:
         run: eval "$CUSTOM_COMMANDS"
       - name: Build & test
         if: ${{ ! inputs.sonar-enabled }}
-        uses: ./workflow-parts/actions/dotnet/build-test
+        uses: $/actions/dotnet/build-test
         with:
           dotnet-test-args: ${{ inputs.dotnet-test-args }}
           working-directory: ${{ inputs.working-directory }}
       - name: Build, test & analyze
         if: ${{ inputs.sonar-enabled }}
-        uses: ./workflow-parts/actions/dotnet/build-test-sonar
+        uses: $/actions/dotnet/build-test-sonar
         with:
           dotnet-test-args: ${{ inputs.dotnet-test-args }}
           working-directory: ${{ inputs.working-directory }}
@@ -217,23 +212,20 @@ jobs:
       - name: Check license compliance with FOSSA
         # Runs only when the caller enables it, because a run without an API key or without access to FOSSA cannot do this check.
         if: ${{ inputs.fossa-enabled }}
-        uses: ./workflow-parts/actions/fossa/analyze
+        uses: $/actions/fossa/analyze
         # https://status.fossa.com/
         continue-on-error: true
         timeout-minutes: 3
         with:
           api-key: "${{ secrets.fossa-api-key }}"
-          # Excludes the workflow parts, because they are not part of the code.
-          exclude-paths: workflow-parts
           run-tests: ${{ inputs.fossa-test && github.event_name == 'pull_request' }}
           test-diff-revision: ${{ github.event.pull_request.base.sha }}
           report-file: report/fossa.html
           working-directory: ${{ inputs.working-directory }}
       - name: Generate SBOM with Syft
-        uses: ./workflow-parts/actions/syft/generate-sbom
+        uses: $/actions/syft/generate-sbom
         continue-on-error: true
         with:
-          exclude-paths: workflow-parts
           target-path: ${{ inputs.working-directory }}
       - name: Archive test results
         if: always()

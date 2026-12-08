@@ -9,7 +9,7 @@ inputs:
   trivy-version:
     description: Version of Trivy to install (check latest from https://github.com/aquasecurity/trivy/releases)
     required: false
-    default: "0.76.2"
+    default: "0.77.0"
   scan-type:
     description: >-
       Type of scan: "image" (container image reference),
@@ -80,7 +80,7 @@ runs:
         IGNORE_FILE: ${{ inputs.ignore-file }}
         SKIP_DIRS: ${{ inputs.skip-dirs }}
       run: |
-        args=("$SCAN_TYPE" --format "$FORMAT" --severity "$SEVERITY" --exit-code "$EXIT_CODE")
+        args=("$SCAN_TYPE" --disable-telemetry --format "$FORMAT" --severity "$SEVERITY" --exit-code "$EXIT_CODE")
 
         # Stops when the ignore file does not exist, because Trivy continues without it and hides an incorrect path.
         if [ -n "$IGNORE_FILE" ]; then

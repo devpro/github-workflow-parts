@@ -25,6 +25,32 @@ on:
         type: string
         required: false
         default: "src test"
+      dependency-review:
+        description: >-
+          Fails a pull request that adds a dependency with a known vulnerability, with the dependency review of GitHub.
+          Needs the dependency graph of the repository, and GitHub Advanced Security in a private repository.
+        type: boolean
+        required: false
+        default: false
+      dependency-review-severity:
+        description: Lowest severity that fails the dependency review (low, moderate, high or critical)
+        type: string
+        required: false
+        default: high
+      scorecard-min-score:
+        description: >-
+          Lowest OpenSSF Scorecard score, from 0 to 10, that passes the checks of the files of the commit.
+          Runs no Scorecard check when empty.
+        type: string
+        required: false
+        default: ""
+      secret-scan:
+        description: >-
+          Scans the commits of the change for secrets with gitleaks.
+          Reads .gitleaks.toml and .gitleaksignore at the root of the repository when they exist.
+        type: boolean
+        required: false
+        default: false
       version-file:
         description: >-
           MSBuild file (for example Directory.Build.props) with the VersionPrefix for the version-major-minor output.
@@ -32,14 +58,6 @@ on:
         type: string
         required: false
         default: ""
-      workflow-parts-version:
-        description: >-
-          GitHub workflow parts version (branch/tag/SHA).
-          Use the same version as the one that calls this reusable workflow.
-          Ignored when this repository is the caller, because it tests the actions of the current commit.
-        type: string
-        required: false
-        default: "main"
     outputs:
       branch-slug:
         description: >-
@@ -55,6 +73,9 @@ on:
 jobs:
   git-check:
     name: ${{ inputs.job-name }}
+    # grants only read access to the repository, so that a caller that grants more does not give it to the steps of this job
+    permissions:
+      contents: read
     runs-on: ${{ inputs.operating-system }}
     timeout-minutes: ${{ inputs.timeout-minutes }}
     outputs:
@@ -68,19 +89,26 @@ jobs:
           # Fetches the history, because the comparison needs the base commit.
           fetch-depth: 0
           persist-credentials: false
-      - name: Checkout workflow parts
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
-        with:
-          repository: devpro/github-workflow-parts
-          # Uses the current commit when this repository is the caller, so that the CI tests the actions of that commit.
-          ref: ${{ github.repository == 'devpro/github-workflow-parts' && github.sha || inputs.workflow-parts-version }}
-          path: workflow-parts
-          persist-credentials: false
       - name: Check changes
         id: changes
-        uses: ./workflow-parts/actions/git/check-changes
+        uses: $/actions/git/check-changes
         with:
           paths: ${{ inputs.paths }}
+      - name: Scan the commits for secrets
+        if: inputs.secret-scan
+        uses: $/actions/gitleaks/scan
+      # runs only on a pull request, because the review compares the dependencies of the base and of the head of the pull request
+      - name: Review the dependency changes
+        if: inputs.dependency-review && github.event_name == 'pull_request'
+        uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec  # v5.0.1
+        with:
+          fail-on-severity: ${{ inputs.dependency-review-severity }}
+          comment-summary-in-pr: never
+      - name: Check with OpenSSF Scorecard
+        if: inputs.scorecard-min-score != ''
+        uses: $/actions/scorecard/check
+        with:
+          min-score: ${{ inputs.scorecard-min-score }}
       - name: Read the version
         id: version
         if: inputs.version-file != ''

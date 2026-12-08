@@ -13,10 +13,12 @@ IstarCI runs them on an arm64 machine, emulated on an amd64 one with a `qemu-aar
 
 ## Write a reusable workflow
 
-A reusable workflow clones the caller repository into `source/` and this catalog into `workflow-parts/`, side by side.
-The steps that check the code run in `source/`, so that a tool that reads every file of its folder never reads the files of the catalog, and no exclusion is needed in the configuration of the caller.
-The actions of the catalog are called as `./workflow-parts/actions/...`, from the root of the workspace.
-`reusable-puppet-quality.yml` follows this layout, and the other workflows still clone the caller repository at the root.
+A reusable workflow calls the actions of the catalog as `$/actions/...`.
+GitHub gives them at the commit of the workflow that the caller pinned, so the workflow does not clone the catalog, and the workspace holds only the caller repository.
+A reference that starts with `./` reads the workspace, where an earlier step can write an action, so the CI uses `$/` also for its own calls.
+
+An action that installs or runs a tool turns off the telemetry of that tool.
+A setup action writes the setting to `GITHUB_ENV`, so that the later steps of the job also send no usage data.
 
 ## Run the static checks
 
@@ -36,3 +38,5 @@ A script reads the architecture from `RUNNER_ARCH`, so that a test passes only t
 
 `scripts/check_updates.sh` lists the pinned GitHub Actions, tools, Python and npm packages and locked Terraform providers that have a newer stable release upstream.
 A new version input needs its source in `SOURCES` of that script, which reports it as unknown otherwise.
+It holds back a release younger than 7 days, and `MIN_RELEASE_AGE_DAYS` changes this delay.
+A release can be compromised with a checksum file that matches it, and such a release is usually found and removed within days.

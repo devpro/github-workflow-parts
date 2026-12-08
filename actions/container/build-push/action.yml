@@ -124,6 +124,9 @@ runs:
     - name: Start Docker service
       if: ${{ inputs.platforms == 'windows/amd64' }}
       shell: pwsh
+      env:
+        # stops the usage data that PowerShell sends to Microsoft at each start
+        POWERSHELL_TELEMETRY_OPTOUT: "1"
       run: |
         $service = Get-Service -Name docker -ErrorAction SilentlyContinue
         if ($service -and $service.Status -ne 'Running') {
@@ -138,6 +141,7 @@ runs:
       shell: pwsh
       working-directory: ${{ inputs.working-directory }}
       env:
+        POWERSHELL_TELEMETRY_OPTOUT: "1"
         DOCKER_BUILDKIT: "0"
         IMAGE_DEFINITION: ${{ inputs.image-definition }}
         IMAGE_REPOSITORY: ${{ inputs.image-repository }}

@@ -1,0 +1,34 @@
+name: Setup pnpm
+description: |
+  Installs pnpm by downloading the official archive from its GitHub release and verifying its SHA256 checksum.
+  The checksum is pinned here, because the release contains no checksum file.
+  Replaces pnpm/action-setup and a global npm install, whose dependencies a lockfile does not pin.
+  Linux x64 or arm64 runners only (for example ubuntu-latest or ubuntu-24.04-arm).
+
+inputs:
+  pnpm-version:
+    description: Version of pnpm to install, without the v prefix (check latest from https://github.com/pnpm/pnpm/releases)
+    required: false
+    default: "12.25.1"
+  pnpm-sha256:
+    description: >-
+      SHA256 of the pnpm archive for x64.
+      Required when pnpm-version changes, because the release contains no checksum file.
+    required: false
+    default: "390495e98adbed7ff00d8c2828d68ee39ad0b5bd95490e1e1be745e5fdbb7723"  # 12.25.1
+  pnpm-sha256-arm64:
+    description: SHA256 of the pnpm archive for arm64, required when pnpm-version changes
+    required: false
+    default: "808a65b1794fd9da3f573e250694fd643c5c756c3c4dd54df36dafb165c710a3"  # 12.25.1
+
+runs:
+  using: "composite"
+  steps:
+    - name: Install pnpm
+      shell: bash
+      env:
+        INPUT_PNPM_VERSION: ${{ inputs.pnpm-version }}
+        INPUT_PNPM_SHA256: ${{ inputs.pnpm-sha256 }}
+        INPUT_PNPM_SHA256_ARM64: ${{ inputs.pnpm-sha256-arm64 }}
+      run: |
+        "${GITHUB_ACTION_PATH}/install_pnpm.sh"

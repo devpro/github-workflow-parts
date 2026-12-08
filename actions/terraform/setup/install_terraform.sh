@@ -28,5 +28,7 @@ chmod +x terraform
 mkdir -p "${RUNNER_TEMP}/bin"
 mv terraform "${RUNNER_TEMP}/bin/terraform"
 echo "${RUNNER_TEMP}/bin" >> "$GITHUB_PATH"
+# stops the checkpoint calls, which send the version and platform to HashiCorp, for every later step of the job
+echo "CHECKPOINT_DISABLE=1" >> "$GITHUB_ENV"
 rm -f "$zip" "$sums"
 "${RUNNER_TEMP}/bin/terraform" version

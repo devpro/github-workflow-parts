@@ -10,7 +10,7 @@ runner:
     test-go-lint-govulncheck-scan: registry.suse.com/bci/golang:1.27
     test-bundler-setup: ghcr.io/devpro/ubuntu-ruby:latest
     "test-puppet-*": ghcr.io/devpro/ubuntu-ruby:latest
-  docker: ["test-container-scan-on-base*", "test-cosign-sign*", "test-container-build-push*"]
+  isolatedDocker: ["test-container-scan-on-base*", "test-cosign-sign*", "test-container-build-push*"]
   sonarqube:
     gate: true
     profile: Sonar way comprehensive
@@ -22,7 +22,10 @@ runner:
       - github-workflow-parts-terraform-fixture
 
 workflow:
-  skipJobs: [test-qemu-setup]
+  skipJobs:
+    - test-qemu-setup
+    # skips it until the arm64 emulator of the machine is qemu 9.2 or later, because GNU tar of ubuntu-node calls openat2, which qemu 8.2 lacks
+    - test-setup-arm64
 
 vars:
   SONAR_ORGANIZATION: ""
