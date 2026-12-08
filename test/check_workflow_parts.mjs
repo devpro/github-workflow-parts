@@ -25,8 +25,6 @@ const UNTESTED_PARTS = {
 
 // Lists the inputs that are kept but not used, because a caller fails when it passes an input that is not declared.
 const RESERVED_INPUTS = {}
-// Lists the inputs that every reusable workflow keeps but does not use, for the same reason.
-const RESERVED_IN_EVERY_WORKFLOW = ['workflow-parts-version']
 
 const TEXT_SUFFIXES = new Set(['.cs', '.csproj', '.hcl', '.js', '.json', '.mjs', '.md', '.pp', '.rb', '.sh', '.tf', '.yaml', '.yml', ''])
 const DASHES = [String.fromCodePoint(0x2013), String.fromCodePoint(0x2014)]
@@ -147,7 +145,7 @@ function checkInputsAreUsed(name, content, declared, kind, pattern) {
   const code = lines(content).filter((line) => !line.trimStart().startsWith('#')).join('\n')
   const used = new Set([...code.matchAll(pattern)].map((match) => match[1]))
   const names = new Set(Object.keys(declared))
-  const reserved = kind === 'input' ? new Set([...RESERVED_IN_EVERY_WORKFLOW, ...(RESERVED_INPUTS[name] ?? [])]) : new Set()
+  const reserved = kind === 'input' ? new Set(RESERVED_INPUTS[name] ?? []) : new Set()
   for (const missing of [...used].filter((input) => !names.has(input)).sort()) {
     fail(name, `references the ${kind} '${missing}', but does not declare it`)
   }

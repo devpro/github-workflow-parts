@@ -33,13 +33,6 @@ on:
         type: number
         required: false
         default: 30
-      workflow-parts-version:
-        description: >-
-          Not read: the workflow parts come from the commit of this workflow that the caller pinned.
-          Kept so that a caller that still passes it does not fail.
-        type: string
-        required: false
-        default: "main"
     outputs:
       page-url:
         description: URL of the chart repository

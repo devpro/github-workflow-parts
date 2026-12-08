@@ -31,13 +31,6 @@ on:
         type: string
         required: false
         default: "Gemfile"
-      workflow-parts-version:
-        description: >-
-          Not read: the workflow parts come from the commit of this workflow that the caller pinned.
-          Kept so that a caller that still passes it does not fail.
-        type: string
-        required: false
-        default: "main"
     outputs:
       published:
         description: Set to "true" when the run released the version, or "false" when it was already released

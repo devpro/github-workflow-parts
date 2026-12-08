@@ -34,13 +34,6 @@ on:
         type: string
         required: false
         default: windows-2025
-      workflow-parts-version:
-        description: >-
-          Not read: the workflow parts come from the commit of this workflow that the caller pinned.
-          Kept so that a caller that still passes it does not fail.
-        type: string
-        required: false
-        default: main
       working-directory:
         description: Working directory
         type: string
