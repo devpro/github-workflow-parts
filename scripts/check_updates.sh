@@ -96,8 +96,9 @@ image_tags() {
     path="library/${image}"
   fi
   url="https://${host}/v2/${path}/tags/list"
-  challenge=$(curl -sSI "$url" | tr -d '\r' | grep -i '^www-authenticate: bearer' || true)
-  if [[ -n "$challenge" ]]; then
+  # does not fail on an HTTP error, because the registry gives the address of its token service in a 401 response
+  challenge=$(curl -sS -o /dev/null --write-out '%header{www-authenticate}' "$url")
+  if [[ "${challenge,,}" == bearer* ]]; then
     realm=$(sed -E 's/.*realm="([^"]*)".*/\1/' <<< "$challenge")
     service=$(sed -E 's/.*service="([^"]*)".*/\1/' <<< "$challenge")
     token=$(curl -fsSLG "$realm" --data-urlencode "service=${service}" --data-urlencode "scope=repository:${path}:pull" | jq -r '.token // .access_token')
