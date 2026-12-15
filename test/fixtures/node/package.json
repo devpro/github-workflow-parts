@@ -7,7 +7,7 @@
     "typecheck": "node record.js typecheck",
     "build": "node record.js build",
     "test": "node record.js test",
-    "test:coverage": "node record.js test:coverage && mkdir -p coverage && node --test --experimental-test-coverage --test-reporter=spec --test-reporter-destination=stdout --test-reporter=lcov --test-reporter-destination=coverage/lcov.info"
+    "test:coverage": "node record.js test:coverage && mkdir -p coverage && node --test --experimental-test-coverage '--test-coverage-exclude=**/node_modules/**' --test-reporter=spec --test-reporter-destination=stdout --test-reporter=lcov --test-reporter-destination=coverage/lcov.info"
   },
   "dependencies": {
     "playwright": "1.65.2"

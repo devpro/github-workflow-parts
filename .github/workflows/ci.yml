@@ -1449,7 +1449,8 @@ jobs:
         task --version
         terraform version
         node -e "require('playwright').chromium.launch().then((browser) => browser.close())"
-        [ -f coverage/lcov.info ]
+        # Checks the content, because Node writes an empty report when it excludes every file, as it does by default in a test folder.
+        grep -qx 'SF:record.js' coverage/lcov.info
         # Checks that each script ran one time in this order, and that the missing scripts were skipped.
         diff <(printf '%s\n' lint format:check typecheck build test:coverage) report/scripts.log
         # Checks that the workflow parts are not in the workspace when the custom tests run.
