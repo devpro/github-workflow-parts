@@ -8,7 +8,7 @@ inputs:
   mongodb-version:
     description: >-
       Version of the MongoDB server (check latest from https://www.mongodb.com/try/download/community).
-      Uses 9.0.8 when empty.
+      Uses 9.0.9 when empty.
     required: false
     default: ""
   mongosh-version:

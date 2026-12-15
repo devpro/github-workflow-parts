@@ -43,7 +43,7 @@ GEM
       json-schema (~> 6.2)
       semantic_puppet (~> 1.0)
       spdx-licenses (~> 1.0)
-    minitar (1.2.0)
+    minitar (1.2.1)
     openfact (6.2.3)
       base64 (>= 0.1, < 0.4)
       benchmark (< 0.6)
@@ -86,7 +86,7 @@ GEM
       forwardable
       singleton
     prism (2.1.0)
-    public_suffix (7.0.5)
+    public_suffix (7.1.0)
     puppet-lint (5.1.1)
     puppet-lint-absolute_classname-check (5.0.0)
       puppet-lint (~> 5.1)
@@ -294,7 +294,7 @@ CHECKSUMS
   locale (2.1.5) sha256=1c6803e8aa6bdb2c29e91945d095050601bf6d58474993575adf6f3b89b32ef4
   logger (1.7.0) sha256=196edec7cc44b66cfb40f9755ce11b392f21f7967696af15d274dde7edff0203
   metadata-json-lint (5.1.0) sha256=c11bd12d8b9acfcac87f60a57c210c51a59e7f61bd52bc1bb5e4211b246822d8
-  minitar (1.2.0) sha256=5a74297e61ca0b6d1a3d6eccc139ded4f5eacb5063e92a607f4c81e3d3cd937a
+  minitar (1.2.1) sha256=296f1482fa5e12da3fc0230a261efbaf10c995d2e5c8ed7129507a864a8a55a9
   openfact (6.2.3) sha256=5300f36f24101c3383b3140de0cce686e947609be9aede9d02bf7c67a123d4c7
   openvox (8.34.0) sha256=68a5932843dd271a0641e36361090e00e667900b57a66d7ac01ec99d1ed753f1
   openvox-strings (7.2.0) sha256=67039708e459f6a4ddad9b2694891aba31967e530f5e9d64d579d4cfecf80136
@@ -307,7 +307,7 @@ CHECKSUMS
   prettyprint (0.2.1) sha256=d555d57ea6d7cf001d4774b693546a6bd88bec1e778ddffb5c60b68ceec4b7d4
   prime (0.1.4) sha256=4d755ebf7c2994a6f3a3fee0d072063be3fff2d4042ebff6cd5eebd4747a225e
   prism (2.1.0) sha256=1c0a7c6dea0e93183390fb123f007564dbe663198e2f86ad87204151147601f3
-  public_suffix (7.0.5) sha256=1a8bb08f1bbea19228d3bed6e5ed908d1cb4f7c2726d18bd9cadf60bc676f623
+  public_suffix (7.1.0) sha256=065ce917c650e71ed3b79f29f950cc64bcec8bf360baf664e0d850a8f3d79db9
   puppet-lint (5.1.1) sha256=1e774edbe95c67aae93974416e0d452d6b5fc2c737196a67dd7e5ab548344486
   puppet-lint-absolute_classname-check (5.0.0) sha256=9a323040c27d3b7f3bd6d69c1b9d3b7143ebbcf85efe134955f267f267fb15c7
   puppet-lint-anchor-check (3.0.0) sha256=71bcff1ef6616a51f4e134b16ab19a3bfb80c80e591aa23182a73d5969079139

@@ -7,7 +7,7 @@
 set -euo pipefail
 
 # Sets the default version only here, because the workflows that call this action pass an empty input.
-mongodb_version="${INPUT_MONGODB_VERSION:-9.0.8}"
+mongodb_version="${INPUT_MONGODB_VERSION:-9.0.9}"
 if [ "$RUNNER_ARCH" = ARM64 ]; then
   mongodb_archive="mongodb-linux-aarch64-ubuntu2404-${mongodb_version}.tgz"
   mongosh_archive="mongosh-${INPUT_MONGOSH_VERSION}-linux-arm64.tgz"

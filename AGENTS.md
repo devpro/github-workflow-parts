@@ -20,6 +20,8 @@ Linux or WSL2, Docker and `bash`.
 - `neatmd` is a formatter, not a linter.
   If installed, as the npm package or in `~/repos/neatmd` (`node ~/repos/neatmd/bin/cli.js`), it runs with `--check` on every changed Markdown file,
   and each change it proposes is read: a right one is kept, a wrong one is reported as a neatmd issue instead of applied.
+- `scripts/check_updates.sh` checks for updates of actions, tools, images and packages, as [CONTRIBUTING.md](CONTRIBUTING.md#check-for-updates) describes.
+  A pin that it does not cover is added to the script, not checked by hand.
 - Preserve existing comments and formatting when editing a file.
 - If installed, the IstarCI daemon runs the pipeline on every commit by itself, so an agent never starts a run.
   `istarci wait` waits for the run of `HEAD` and prints the log of each job that failed, and the `pre-push` hook gates a push on it.

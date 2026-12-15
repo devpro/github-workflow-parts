@@ -10,10 +10,12 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 MIN_RELEASE_AGE_DAYS=${MIN_RELEASE_AGE_DAYS:-7}
+# excludes a gem that needs a newer Ruby than the package of Ubuntu 24.04, because the Setup Bundler action installs that package
+OLDEST_RUBY=3.2.3
 
 # Gives the source of the latest release for each version input.
 # A GitHub source is owner/repo, then the tag prefix if the tags have one.
-# Use "github-tag" for a repository that publishes tags without releases.
+# Use "go" and the module path for a Go module that publishes tags without releases.
 # Use "skip" for a version that is selected on purpose, such as an LTS major version.
 declare -A SOURCES=(
   [chart-releaser-version]="github helm/chart-releaser"
@@ -23,7 +25,7 @@ declare -A SOURCES=(
   [dotnet-version]="skip"
   [fossa-version]="github fossas/fossa-cli"
   [goreleaser-version]="github goreleaser/goreleaser"
-  [govulncheck-version]="github-tag golang/vuln"
+  [govulncheck-version]="go golang.org/x/vuln"
   [grype-version]="github anchore/grype"
   [helm-repo-html-version]="github halkeye/helm-repo-html"
   [helm-unittest-version]="github helm-unittest/helm-unittest"
@@ -84,15 +86,73 @@ latest_github() {
   done < <(github_tags "$repo" "$prefix")
 }
 
+# Lists the tags of an image from its registry, with the anonymous token that the registry asks for.
+# Follows the pages, because a registry can return only a part of its tags.
+image_tags() {
+  local image=$1 host=registry-1.docker.io path=$1 challenge realm service token='' url headers
+  if [[ "${image%%/*}" == *.* ]]; then
+    host=${image%%/*} path=${image#*/}
+  elif [[ "$image" != */* ]]; then
+    path="library/${image}"
+  fi
+  url="https://${host}/v2/${path}/tags/list"
+  challenge=$(curl -sSI "$url" | tr -d '\r' | grep -i '^www-authenticate: bearer' || true)
+  if [[ -n "$challenge" ]]; then
+    realm=$(sed -E 's/.*realm="([^"]*)".*/\1/' <<< "$challenge")
+    service=$(sed -E 's/.*service="([^"]*)".*/\1/' <<< "$challenge")
+    token=$(curl -fsSLG "$realm" --data-urlencode "service=${service}" --data-urlencode "scope=repository:${path}:pull" | jq -r '.token // .access_token')
+  fi
+  headers=$(mktemp)
+  while [[ -n "$url" ]]; do
+    curl -fsSL -D "$headers" ${token:+-H "Authorization: Bearer ${token}"} "$url" | jq -r '.tags[]' || break
+    url=$(tr -d '\r' < "$headers" | sed -nE 's/^link: *<([^>]+)>.*rel="?next.*/\1/Ip')
+    [[ "$url" == /* ]] && url="https://${host}${url}"
+  done
+  rm -f "$headers"
+}
+
+# Keeps only the tags with as many numbers as the pin, because 1.38 and 1.38.0 are tags of the same image.
+latest_image() {
+  local current=$1 image=$2 dots
+  dots=$(tr -cd . <<< "$current" | wc -c)
+  image_tags "$image" | grep -E "^v?[0-9]+(\.[0-9]+){${dots}}$" | sort -V | tail -1
+}
+
+# Gives the newest version of a gem that the Gemfile and the other gems of the lock file allow,
+# because Bundler refuses a newer one, and the script would report it at each run.
+latest_locked_gem() {
+  local gem=$1 lock=$2 limits
+  limits=$(sed -nE "s/^(  |      )${gem}!? \(([^)]*)\)$/\2/p" "$lock" | tr ',' '\n' | sed 's/^ *//' | jq -Rn '[inputs | select(. != "")]')
+  curl -fsSL "https://rubygems.org/api/v1/versions/${gem}.json" | jq -r --argjson limits "$limits" --arg ruby "$OLDEST_RUBY" '
+    # removes a prerelease part, because a native gem limits Ruby with a version such as 3.5.dev
+    def numbers: sub("\\.[0-9]*[a-z].*$"; "") | split(".") | map(tonumber);
+    # removes the zeros at the end, because 3.0 and 3 are the same version
+    def trim: if length > 1 and last == 0 then .[:-1] | trim else . end;
+    def next: (if length > 1 then .[:-1] else . end) | .[-1] += 1;
+    def allowed($limit): ($limit | split(" ")) as [$op, $text] | ($text | numbers) as $bound | ($bound | trim) as $b
+      | if $op == ">=" then . >= $b elif $op == ">" then . > $b
+        elif $op == "<" then . < $b elif $op == "<=" then . <= $b
+        elif $op == "=" then . == $b elif $op == "!=" then . != $b
+        elif $op == "~>" then . >= $b and . < ($bound | next | trim)
+        else error("unknown operator \($op)") end;
+    def meets($all): (numbers | trim) as $v | all($all[]; . as $limit | $v | allowed($limit));
+    [.[] | select(.prerelease | not)
+      | select((.ruby_version // ">= 0" | split(", *"; null)) as $needs | $ruby | meets($needs))
+      | .number | select(meets($limits))]
+    | unique | max_by(numbers) // empty'
+}
+
 latest() {
   local current=$1 kind=$2; shift 2
   case "$kind" in
     github) latest_github "$current" "$@" ;;
-    github-tag) github_tags "$@" | sed -n 1p ;;
+    go) curl -fsSL "https://proxy.golang.org/$1/@v/list" | grep -E '^v[0-9]+(\.[0-9]+)*$' | sort -V | tail -1 ;;
     nuget) curl -fsSL "https://api.nuget.org/v3-flatcontainer/$1/index.json" | jq -r '[.versions[] | select(test("-") | not)] | last' ;;
     npm) curl -fsSL "https://registry.npmjs.org/$1/latest" | jq -r .version ;;
     pypi) curl -fsSL "https://pypi.org/pypi/$1/json" | jq -r .info.version ;;
     rubygems) curl -fsSL "https://rubygems.org/api/v1/versions/$1/latest.json" | jq -r .version ;;
+    gem) latest_locked_gem "$@" ;;
+    image) latest_image "$current" "$1" ;;
     # Stays on the minor version of the pin, because a new minor version of Ruby can break the gems of a module.
     rubyinstaller) git ls-remote --tags --refs https://github.com/oneclick/rubyinstaller2 | sed 's#.*refs/tags/RubyInstaller-##' \
       | grep -E "^${current%.*-*}\.[0-9]+-[0-9]+$" | sort -V | tail -1 ;;
@@ -102,7 +162,7 @@ latest() {
   esac
 }
 
-# gives the publication date of a release, and nothing for a source that has no date, so that its release is never held back
+# gives the publication date of a release, and nothing when the source has no date, so that the report says that the age is unknown
 release_date() {
   local version=$1 kind=$2; shift 2
   case "$kind" in
@@ -110,28 +170,46 @@ release_date() {
     nuget) curl -fsSL --compressed "https://api.nuget.org/v3/registration5-gz-semver2/$1/${version}.json" | jq -r '.published // empty' ;;
     npm) curl -fsSL "https://registry.npmjs.org/$1" | jq -r --arg v "$version" '.time[$v] // empty' ;;
     pypi) curl -fsSL "https://pypi.org/pypi/$1/${version}/json" | jq -r '.urls[0].upload_time_iso_8601 // empty' ;;
-    rubygems) curl -fsSL "https://rubygems.org/api/v1/versions/$1.json" | jq -r --arg v "$version" '[.[] | select(.number == $v)][0].created_at // empty' ;;
+    rubygems | gem) curl -fsSL "https://rubygems.org/api/v1/versions/$1.json" | jq -r --arg v "$version" '[.[] | select(.number == $v)][0].created_at // empty' ;;
+    go) curl -fsSL "https://proxy.golang.org/$1/@v/${version}.info" | jq -r '.Time // empty' ;;
+    rubyinstaller) curl -fsSL "https://api.github.com/repos/oneclick/rubyinstaller2/releases/tags/RubyInstaller-${version}" | jq -r '.published_at // empty' ;;
+    kubectl) curl -fsSL "https://api.github.com/repos/kubernetes/kubernetes/releases/tags/${version}" | jq -r '.published_at // empty' ;;
+    terraform) curl -fsSL "https://registry.terraform.io/v1/providers/$1/${version}" | jq -r '.published_at // empty' ;;
+    mongodb) curl -fsSL https://downloads.mongodb.org/full.json | jq -r --arg v "$version" '.versions[] | select(.version == $v) | .date' ;;
+    # Reads the date only from Docker Hub, because the date inside an image is set by its publisher, and other registries give no date.
+    image)
+      [[ "${1%%/*}" == *.* ]] && return
+      [[ "$1" == */* ]] || set -- "library/$1"
+      curl -fsSL "https://hub.docker.com/v2/repositories/$1/tags/${version}" | jq -r '.last_updated // empty' ;;
   esac
 }
 
 status=0
 
 report() {
-  local name=$1 current=$2 found=$3 where=$4 source=$5 released age
+  local name=$1 current=$2 found=$3 where=$4 source=$5 released age note=''
   if [[ -z "$found" ]]; then
     printf '%-28s %-16s %-16s %s\n' "$name" "$current" "NOT FOUND" "$where"
     status=1
   elif is_newer "$current" "$found"; then
     # shellcheck disable=SC2086 # Splits the source into its kind and arguments on purpose.
     released=$(release_date "$found" $source || true)
-    if [[ -n "$released" ]]; then
+    if [[ "$source" == "image devprofr/"* ]]; then
+      # does not wait for an image of the owner of the catalog, because the delay protects from a compromised third party
+      note=' (first party)'
+    elif [[ -z "$released" ]]; then
+      note=' (release date unknown, check it first)'
+    else
       age=$(( ($(date +%s) - $(date -d "$released" +%s)) / 86400 ))
-      if (( age < MIN_RELEASE_AGE_DAYS )); then
+      if (( age < MIN_RELEASE_AGE_DAYS )) && [[ "$source" == "image "* ]]; then
+        # does not hold back an image, because Docker Hub dates the last push, and an official image is pushed again at each rebuild
+        note=" (pushed ${age} days ago, release date unknown, check it first)"
+      elif (( age < MIN_RELEASE_AGE_DAYS )); then
         printf '%-28s %-16s %-16s %s (released %s days ago, held back)\n' "$name" "$current" "$found" "$where" "$age"
         return
       fi
     fi
-    printf '%-28s %-16s %-16s %s\n' "$name" "$current" "$found" "$where"
+    printf '%-28s %-16s %-16s %s%s\n' "$name" "$current" "$found" "$where" "$note"
     status=1
   fi
 }
@@ -183,6 +261,14 @@ pins() {
       provider && /^  version *=/ { gsub(/"/, "", $3); print "terraform:" provider, $3, f; provider = "" }
     ' "$lock"
   done
+  # Reads the gems without the variants for one platform, because they have the version of the gem.
+  git ls-files '*Gemfile.lock' | while read -r lock; do
+    sed -nE "s#^    ([A-Za-z0-9_.-]+) \(([0-9.]+)\)\$#gem:\1 \2 ${lock}#p" "$lock"
+  done
+  # Reads the images with a version, also from ci.yml.
+  # Excludes a tag that moves, such as latest or ltsc2025, because it has no newer version.
+  git grep -E '(^|[ -])(image: |docker (run|pull) |FROM )|^    [^ ]+: [a-z0-9.-]+/' -- .github/workflows actions .istarci.yml '*Dockerfile' \
+    | sed -nE 's#^([^:]+):(.*[ "])?([a-z][a-z0-9._/-]*):(v?[0-9]+(\.[0-9]+)*)(@sha256:[0-9a-f]+)?([ "].*)?$#image:\3 \4 \1#p'
 }
 
 printf '%-28s %-16s %-16s %s\n' NAME CURRENT LATEST FILE
@@ -198,6 +284,10 @@ while read -r name current file; do
     source="npm ${name#npm:}"
   elif [[ "$name" == nuget:* ]]; then
     source="nuget $(tr '[:upper:]' '[:lower:]' <<< "${name#nuget:}")"
+  elif [[ "$name" == gem:* ]]; then
+    source="gem ${name#gem:} ${file}"
+  elif [[ "$name" == image:* ]]; then
+    source="image ${name#image:}"
   elif [[ "$name" == terraform:* ]]; then
     source="terraform ${name#terraform:}"
   else

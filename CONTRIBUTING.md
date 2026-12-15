@@ -36,7 +36,9 @@ A script reads the architecture from `RUNNER_ARCH`, so that a test passes only t
 
 ## Check for updates
 
-`scripts/check_updates.sh` lists the pinned GitHub Actions, tools, Python and npm packages and locked Terraform providers that have a newer stable release upstream.
+`scripts/check_updates.sh` lists the pinned GitHub Actions, tools, container images, packages, locked Ruby gems and locked Terraform providers that have a newer stable release upstream.
+For a locked gem, it lists only a version that the `Gemfile`, the other gems and Ruby 3.2 allow.
 A new version input needs its source in `SOURCES` of that script, which reports it as unknown otherwise.
 It holds back a release younger than 7 days, and `MIN_RELEASE_AGE_DAYS` changes this delay.
 A release can be compromised with a checksum file that matches it, and such a release is usually found and removed within days.
+It does not hold back an image or a release without a date, and says that its release date is unknown, except for a `devprofr` image.
