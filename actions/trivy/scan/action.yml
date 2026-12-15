@@ -52,7 +52,7 @@ inputs:
     description: >-
       Trivy ignore file (.trivyignore.yaml).
       Lists the findings to ignore, each with a reason and an expiry date (expired_at).
-      Ignores no findings when empty.
+      Ignores no findings when empty, also when the working directory has a .trivyignore file.
     required: false
     default: ""
 
@@ -89,6 +89,9 @@ runs:
             exit 1
           fi
           args+=(--ignorefile "$IGNORE_FILE")
+        else
+          # gives an empty ignore file, because without one Trivy reads .trivyignore from the working directory
+          args+=(--ignorefile /dev/null)
         fi
 
         if [ -n "$SKIP_DIRS" ]; then

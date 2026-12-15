@@ -817,8 +817,11 @@ jobs:
           format: sarif
           output-file: trivy-test.sarif
           severity: HIGH,CRITICAL
+      # writes the file that Trivy reads by default, so that the next scan shows an empty ignore-file input ignores nothing
+      - name: Write a .trivyignore file that ignores the finding
+        run: echo DS-0002 > .trivyignore
       # Uses the base fixture, because it runs as root and Trivy reports this as a HIGH misconfiguration.
-      - name: Scan a directory with a finding, failing on it
+      - name: Scan a directory with a finding and no ignore file, failing on it
         id: trivy-finding
         continue-on-error: true
         uses: $/actions/trivy/scan
@@ -1218,17 +1221,19 @@ jobs:
           test -s index.html
           grep -q 'Line coverage' Summary.txt
 
+  # Uses a working directory and an ignore file whose entries name the definition by its path from the root of the repository.
   test-container-scan-on-base:
     name: "Test / Container scan reusable workflow on a base built in the run"
     uses: $/.github/workflows/reusable-container-scan.yml
     with:
-      base-image-definition: test/fixtures/container/base/Dockerfile
-      image-definition: test/fixtures/container/derived/Dockerfile
+      base-image-definition: base/Dockerfile
+      image-definition: derived/Dockerfile
       image-name: scan-test
       image-path: local
       image-tag: ${{ github.run_id }}
       severity: CRITICAL,HIGH,MEDIUM
-      trivy-ignore-file: test/fixtures/trivy/ignore-current.yaml
+      trivy-ignore-file: test/fixtures/trivy/ignore-definition.yaml
+      working-directory: test/fixtures/container
 
   test-git-check-changes:
     name: "Test / Git check-changes action"

@@ -19,6 +19,9 @@ on:
         description: >-
           Scans the image definition for misconfigurations with Trivy, such as a container that runs as root.
           Fails on the severities of the severity input, and reads the same ignore file.
+          An entry of the ignore file names a definition by its path from the root of the repository, also with working-directory,
+          for example paths: [src/app/Dockerfile].
+          The definition name must be one that Trivy recognizes, such as Dockerfile, Containerfile, Dockerfile.app or app.dockerfile.
         type: boolean
         required: false
         default: true
@@ -89,13 +92,27 @@ jobs:
         with:
           persist-credentials: false
       # copies the definition into a folder of its own, because Trivy scans every file of a folder,
-      # and the folder of the definition can hold other files, such as test definitions
+      # and the folder of the definition can hold other files, such as test definitions.
+      # Keeps the path from the root of the repository, so that an entry of the ignore file can name one definition.
       - name: Copy the image definition
         id: definition
         if: inputs.definition-scan
         run: |
+          relative="$(realpath --relative-to="$GITHUB_WORKSPACE" "$IMAGE_DEFINITION")"
+          if [[ "$relative" == ../* ]]; then
+            echo "ERROR: Image definition ${IMAGE_DEFINITION} is outside the repository" >&2
+            exit 1
+          fi
+          # stops on a name that Trivy does not recognize, because Trivy then skips the file and reports no finding
+          name="$(basename "$relative")"
+          lower="${name,,}"
+          if [[ ! "$name" =~ ^(Dockerfile|Containerfile)(\..+)?$ && "$lower" != *.dockerfile && "$lower" != *.containerfile ]]; then
+            echo "ERROR: Trivy does not recognize the name of ${IMAGE_DEFINITION}, rename it or set definition-scan to false" >&2
+            exit 1
+          fi
           folder="$(mktemp -d)"
-          cp "$IMAGE_DEFINITION" "${folder}/Dockerfile"
+          mkdir -p "${folder}/$(dirname "$relative")"
+          cp "$IMAGE_DEFINITION" "${folder}/${relative}"
           echo "folder=${folder}" >> "$GITHUB_OUTPUT"
         shell: bash
         env:
