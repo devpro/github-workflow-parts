@@ -494,7 +494,7 @@ jobs:
     timeout-minutes: 20
     services:
       registry:
-        image: registry:3.1.3
+        image: registry:3.1.4
         ports:
           - 5000:5000
     steps:
@@ -535,7 +535,7 @@ jobs:
     timeout-minutes: 20
     services:
       registry:
-        image: registry:3.1.3
+        image: registry:3.1.4
         ports:
           - 5000:5000
     steps:
@@ -595,7 +595,7 @@ jobs:
     timeout-minutes: 20
     services:
       registry:
-        image: registry:3.1.3
+        image: registry:3.1.4
         ports:
           - 5000:5000
     steps:
