@@ -1348,6 +1348,22 @@ jobs:
           [[ "$BRANCH_SLUG" =~ ^[a-z0-9-]+$ ]]
           [[ "$CHANGED" =~ ^(true|false)$ ]]
 
+  test-istarci-attestation:
+    name: "Test / IstarCI verify-attestation action"
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Clone repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Verify attestations made for the test
+        run: test/test_istarci_attestation.sh
+
+  istarci-attestation:
+    name: "Test / IstarCI attestation reusable workflow"
+    uses: $/.github/workflows/reusable-istarci-attestation.yml
+
   test-npm-publish:
     name: "Test / npm publish action, without publishing"
     runs-on: ubuntu-latest

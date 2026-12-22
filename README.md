@@ -35,6 +35,10 @@ Helm:
 
 - [Publish the new chart versions as GitHub releases and a chart repository on GitHub Pages](.github/workflows/reusable-helm-publication.yml)
 
+IstarCI:
+
+- [Show on a commit or a pull request the local run that IstarCI attests](.github/workflows/reusable-istarci-attestation.yml)
+
 Markup (Markdown, YAML, shell scripts, GitHub workflows and actions):
 
 - [Ensure the quality of the content](.github/workflows/reusable-markup-lint.yml)
@@ -100,6 +104,10 @@ Helm:
 - [Setup helm-unittest](actions/helm-unittest/setup/action.yml)
 - [Setup kube-linter](actions/kube-linter/setup/action.yml)
 - [Setup kubeconform](actions/kubeconform/setup/action.yml)
+
+IstarCI:
+
+- [Verify the attestation of a local run and show its detail](actions/istarci/verify-attestation/action.yml)
 
 Kubernetes:
 
