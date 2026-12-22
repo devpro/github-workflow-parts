@@ -3,6 +3,7 @@ description: |
   Shows in the job summary the local run that IstarCI attests for the commit: its jobs, images and skipped parts.
   Reads the attestation from the git notes of the repository, and verifies its signature with ssh-keygen.
   Reads the allowed signers from the default branch, so that a pull request cannot approve its own key.
+  Annotates only what needs a look: a key that is not allowed, an invalid attestation or a repository that cannot be read.
   An attestation proves that the holder of a key claims that the run passed. It does not replace the CI.
   Needs no checkout. Linux runners with git, ssh-keygen and Node.js only (for example ubuntu-latest).
 

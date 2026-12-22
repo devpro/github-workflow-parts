@@ -21,7 +21,7 @@ const repository = join(directory, 'repository.git')
 function run(command, args, input = '') {
   const env = { ...process.env, LC_ALL: 'C', GIT_TERMINAL_PROMPT: '0' }
   delete env.TOKEN
-  if (TOKEN && REPOSITORY_URL.startsWith('https://')) {
+  if (TOKEN && /^https?:/.test(REPOSITORY_URL)) {
     // gives the token in the environment, because the arguments of a process are readable by the other processes
     env.GIT_CONFIG_COUNT = '1'
     env.GIT_CONFIG_KEY_0 = `http.${new URL(REPOSITORY_URL).origin}/.extraheader`
@@ -117,17 +117,19 @@ let answer
 try {
   answer = verify()
 } catch (error) {
-  answer = { state: 'none', reason: `the attestations could not be read: ${error.message}` }
+  answer = { state: 'none', unreadable: true, reason: `the attestations could not be read: ${error.message}` }
 } finally {
   rmSync(directory, { recursive: true, force: true })
 }
 
-if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, summaryOf(answer))
+const failed = answer.state === 'invalid' || (REQUIRED === 'true' && answer.state !== 'valid')
+// annotates only what needs a look, because a commit without an attestation is an ordinary one
+const level = failed ? 'error' : answer.state === 'unknown-signer' || answer.unreadable ? 'warning' : ''
+if (process.env.GITHUB_STEP_SUMMARY && (level || answer.state === 'valid')) appendFileSync(process.env.GITHUB_STEP_SUMMARY, summaryOf(answer))
 if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, `state=${answer.state}\n`)
 
 const short = COMMIT.slice(0, 7).replace(/[^0-9a-f]/g, '')
-const failed = answer.state === 'invalid' || (REQUIRED === 'true' && answer.state !== 'valid')
-const detail = answer.state === 'valid' ? `attested by ${answer.signer}` : answer.reason
-const level = failed ? 'error' : answer.state === 'unknown-signer' ? 'warning' : 'notice'
-console.log(`::${level} title=IstarCI attestation::${short} is ${answer.state}: ${detail.replace(/[^\x20-\x7e]/g, ' ').replaceAll('%', '%25')}`)
+const detail = (answer.state === 'valid' ? `attested by ${answer.signer}` : answer.reason).replace(/[^\x20-\x7e]/g, ' ')
+const text = `${short} is ${answer.state}: ${detail}`
+console.log(level ? `::${level} title=IstarCI attestation::${text.replaceAll('%', '%25')}` : text)
 process.exitCode = failed ? 1 : 0

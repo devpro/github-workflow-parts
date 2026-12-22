@@ -6,7 +6,12 @@ set -euo pipefail
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 verify="${repo_root}/actions/istarci/verify-attestation/verify_attestation.mjs"
 work="$(mktemp -d)"
-trap 'rm -rf "$work"' EXIT
+server=""
+cleanup() {
+  if [ -n "$server" ]; then kill "$server" 2> /dev/null || true; fi
+  rm -rf "$work"
+}
+trap cleanup EXIT
 export GIT_CONFIG_GLOBAL=/dev/null
 export GIT_AUTHOR_NAME=T GIT_AUTHOR_EMAIL=t@example.com GIT_COMMITTER_NAME=T GIT_COMMITTER_EMAIL=t@example.com
 
@@ -45,7 +50,7 @@ expect() {
   local label="$1" state="$2" status="$3" commit="$4" required="${5:-false}" got=0
   : > "${work}/output"
   : > "${work}/summary"
-  COMMIT="$commit" REQUIRED="$required" TOKEN='' DEFAULT_BRANCH=main GITHUB_SERVER_URL="$work" GITHUB_REPOSITORY="${REMOTE_NAME:-repo}" SIGNERS_FILE=.github/istarci_allowed_signers \
+  COMMIT="$commit" REQUIRED="$required" TOKEN="${TEST_TOKEN:-}" DEFAULT_BRANCH=main GITHUB_SERVER_URL="${SERVER_URL:-$work}" GITHUB_REPOSITORY="${REMOTE_NAME:-repo}" SIGNERS_FILE=.github/istarci_allowed_signers \
     GITHUB_OUTPUT="${work}/output" GITHUB_STEP_SUMMARY="${work}/summary" "$verify" > "${work}/log" || got=$?
   if [ "$got" != "$status" ] || ! grep -qx "state=${state}" "${work}/output"; then
     echo "ERROR: ${label}: expected ${state} and ${status}, got $(cat "${work}/output") and ${got}" >&2
@@ -57,6 +62,10 @@ expect() {
 
 commit="$(git -C "$repo" rev-parse HEAD)"
 expect "a repository without attestations passes" none 0 "$commit"
+if grep -q '^::' "${work}/log" || [ -s "${work}/summary" ]; then
+  echo "ERROR: a commit without an attestation is annotated" >&2
+  exit 1
+fi
 expect "a repository without attestations fails when one is required" none 1 "$commit" true
 
 attest "$commit" "${work}/key"
@@ -83,9 +92,23 @@ if grep -q 'build' "${work}/summary"; then
 fi
 expect "an unknown signer fails when an attestation is required" unknown-signer 1 "$branch" true
 
+# Reads the repository as a private one on GitHub is read, over HTTP and with the token only.
 attest "$commit" "${work}/key"
+node "${repo_root}/test/serve_private_repository.mjs" "$work" test-token > "${work}/port" &
+server=$!
+for _ in $(seq 50); do
+  if [ -s "${work}/port" ]; then break; fi
+  sleep 0.1
+done
+SERVER_URL="http://127.0.0.1:$(cat "${work}/port")"
+export SERVER_URL
+TEST_TOKEN=test-token expect "a private repository is read with the token" valid 0 "$commit" true
+TEST_TOKEN=wrong expect "a private repository is not read with another token" none 1 "$commit" true
+grep -q "could not be read" "${work}/log"
+unset SERVER_URL
+
 git -C "$repo" notes --ref=istarci show "$commit" | sed 's/"payload":"eyJ/"payload":"eyI/' | git -C "$repo" notes --ref=istarci add -f -F - "$commit" 2> /dev/null
 expect "a changed payload fails" invalid 1 "$commit"
 
 REMOTE_NAME=nowhere expect "a remote that cannot be read passes" none 0 "$commit"
-grep -q "does not appear to be a git repository" "${work}/log"
+grep -q "^::warning .*does not appear to be a git repository" "${work}/log"
