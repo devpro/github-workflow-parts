@@ -13,7 +13,8 @@ const STATEMENT_TYPE = 'https://in-toto.io/Statement/v1'
 const PREDICATE_TYPE = 'https://in-toto.io/attestation/test-result/v0.1'
 const RANK = ['valid', 'unknown-signer', 'invalid', 'none']
 
-const { COMMIT = '', SIGNERS_FILE = '', REQUIRED, TOKEN, DEFAULT_BRANCH = 'main', REPOSITORY_URL = '' } = process.env
+const { COMMIT = '', SIGNERS_FILE = '', REQUIRED, TOKEN, DEFAULT_BRANCH = 'main' } = process.env
+const REPOSITORY_URL = `${process.env.GITHUB_SERVER_URL}/${process.env.GITHUB_REPOSITORY}`
 const directory = mkdtempSync(join(process.env.RUNNER_TEMP || tmpdir(), 'istarci-attestation-'))
 const repository = join(directory, 'repository.git')
 
@@ -36,7 +37,7 @@ const git = (...args) => run('git', ['-C', repository, ...args])
 // Answers whether the remote has the ref, and fails when the remote cannot be read.
 function fetchRef(ref, target, ...options) {
   const { ok, error } = git('fetch', '--quiet', '--no-tags', ...options, REPOSITORY_URL, `+${ref}:${target}`)
-  if (!ok && !/couldn't find remote ref/i.test(error)) throw new Error(error.split('\n').at(-1))
+  if (!ok && !/couldn't find remote ref/i.test(error)) throw new Error(error.split('\n')[0])
   return ok
 }
 

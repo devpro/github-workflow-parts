@@ -45,7 +45,7 @@ expect() {
   local label="$1" state="$2" status="$3" commit="$4" required="${5:-false}" got=0
   : > "${work}/output"
   : > "${work}/summary"
-  COMMIT="$commit" REQUIRED="$required" TOKEN='' DEFAULT_BRANCH=main REPOSITORY_URL="${URL:-$repo}" SIGNERS_FILE=.github/istarci_allowed_signers \
+  COMMIT="$commit" REQUIRED="$required" TOKEN='' DEFAULT_BRANCH=main GITHUB_SERVER_URL="$work" GITHUB_REPOSITORY="${REMOTE_NAME:-repo}" SIGNERS_FILE=.github/istarci_allowed_signers \
     GITHUB_OUTPUT="${work}/output" GITHUB_STEP_SUMMARY="${work}/summary" "$verify" > "${work}/log" || got=$?
   if [ "$got" != "$status" ] || ! grep -qx "state=${state}" "${work}/output"; then
     echo "ERROR: ${label}: expected ${state} and ${status}, got $(cat "${work}/output") and ${got}" >&2
@@ -87,4 +87,5 @@ attest "$commit" "${work}/key"
 git -C "$repo" notes --ref=istarci show "$commit" | sed 's/"payload":"eyJ/"payload":"eyI/' | git -C "$repo" notes --ref=istarci add -f -F - "$commit" 2> /dev/null
 expect "a changed payload fails" invalid 1 "$commit"
 
-URL="${work}/nowhere" expect "a remote that cannot be read passes" none 0 "$commit"
+REMOTE_NAME=nowhere expect "a remote that cannot be read passes" none 0 "$commit"
+grep -q "does not appear to be a git repository" "${work}/log"
