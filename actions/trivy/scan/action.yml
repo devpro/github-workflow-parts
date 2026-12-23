@@ -1,7 +1,7 @@
 name: Scan with Trivy
 description: |
   Installs Trivy by downloading the official binary from its GitHub release and verifying its SHA256 checksum.
-  Scans a container image or a directory for vulnerabilities or misconfigurations.
+  Scans a container image or a directory for vulnerabilities or misconfigurations, or the licenses of its dependencies.
   Replaces aquasecurity/trivy-action, to reduce third-party GitHub Action supply-chain risk.
   Linux x64 or arm64 runners only (for example ubuntu-latest or ubuntu-24.04-arm).
 
@@ -13,12 +13,13 @@ inputs:
   scan-type:
     description: >-
       Type of scan: "image" (container image reference),
-      "rootfs" (vulnerabilities of the binaries and packages of a directory)
-      or "config" (misconfiguration/IaC scan of a directory)
+      "rootfs" (vulnerabilities of the binaries and packages of a directory),
+      "config" (misconfiguration/IaC scan of a directory)
+      or "license" (licenses of the production dependencies in the lock files of a directory, after their installation)
     required: false
     default: "image"
   target:
-    description: Container image reference (scan-type "image") or directory path (scan-type "rootfs" or "config") to scan
+    description: Container image reference (scan-type "image") or directory path (any other scan-type) to scan
     required: true
   format:
     description: Trivy report format (for example table, json, sarif, cyclonedx or spdx-json)
@@ -29,7 +30,9 @@ inputs:
     required: false
     default: ""
   severity:
-    description: Comma-separated list of severities to report
+    description: >-
+      Comma-separated list of severities to report.
+      A license that Trivy does not classify, such as OFL-1.1, has the severity UNKNOWN.
     required: false
     default: "CRITICAL,HIGH"
   exit-code:
@@ -67,6 +70,7 @@ runs:
       run: |
         "${GITHUB_ACTION_PATH}/../setup/install_trivy.sh"
     - name: Run Trivy scan
+      if: inputs.scan-type != 'license'
       shell: bash
       env:
         SCAN_TYPE: ${{ inputs.scan-type }}
@@ -123,3 +127,16 @@ runs:
 
         echo "Running: trivy ${args[*]}"
         trivy "${args[@]}"
+    - name: Run Trivy license scan
+      if: inputs.scan-type == 'license'
+      shell: bash
+      env:
+        INPUT_EXIT_CODE: ${{ inputs.exit-code }}
+        INPUT_FORMAT: ${{ inputs.format }}
+        INPUT_IGNORE_FILE: ${{ inputs.ignore-file }}
+        INPUT_OUTPUT_FILE: ${{ inputs.output-file }}
+        INPUT_SEVERITY: ${{ inputs.severity }}
+        INPUT_SKIP_DIRS: ${{ inputs.skip-dirs }}
+        INPUT_TARGET: ${{ inputs.target }}
+      run: |
+        "${GITHUB_ACTION_PATH}/scan_licenses.sh"

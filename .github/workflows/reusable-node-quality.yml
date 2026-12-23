@@ -28,6 +28,21 @@ on:
         type: string
         required: false
         default: Quality
+      license-ignore-file:
+        description: >-
+          Trivy ignore file, relative to the root of the repository.
+          Lists the accepted licenses under "licenses", each with a reason.
+          The default file is optional.
+        type: string
+        required: false
+        default: .trivyignore.yaml
+      license-scan:
+        description: >-
+          Scan the licenses of the production dependencies with Trivy.
+          Fails on a restricted, forbidden or unknown license that the ignore file does not accept, and needs a Linux runner.
+        type: boolean
+        required: false
+        default: false
       mongodb-enabled:
         description: >-
           Start a local MongoDB server on 127.0.0.1 before lint, build and test, with mongosh on the path.
@@ -236,6 +251,17 @@ jobs:
           if [[ -x node_modules/.bin/playwright ]]; then
             echo "playwright=true" >> "$GITHUB_OUTPUT"
           fi
+      # Runs after the installation, because pnpm-lock.yaml has no licenses and Trivy reads them from node_modules.
+      - name: Scan the licenses with Trivy
+        if: ${{ inputs.license-scan }}
+        uses: $/actions/trivy/scan
+        with:
+          scan-type: license
+          target: ${{ inputs.working-directory }}
+          exit-code: "1"
+          # Skips the default file when it does not exist, but requires any other file that the caller gives.
+          ignore-file: ${{ (inputs.license-ignore-file != '.trivyignore.yaml' || hashFiles('.trivyignore.yaml') != '') && inputs.license-ignore-file || '' }}
+          severity: UNKNOWN,HIGH,CRITICAL
       - name: Install Playwright browsers
         if: steps.install.outputs.playwright == 'true'
         uses: $/actions/playwright/install

@@ -1,0 +1,4 @@
+# Accepts the license of the font in the license fixture.
+licenses:
+  - id: OFL-1.1
+    statement: The license fixture has a font on purpose, and nothing publishes it

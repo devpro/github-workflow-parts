@@ -865,6 +865,30 @@ jobs:
           format: json
           output-file: trivy-rootfs.json
           severity: HIGH,CRITICAL
+      # Accepts the font license, and has a development dependency under the LGPL, which the scan must leave out.
+      - name: Scan the licenses of a directory whose finding is accepted
+        uses: $/actions/trivy/scan
+        with:
+          scan-type: license
+          target: test/fixtures/trivy/licenses
+          format: json
+          output-file: trivy-licenses.json
+          severity: UNKNOWN,HIGH,CRITICAL
+          exit-code: "1"
+          ignore-file: test/fixtures/trivy/ignore-license.yaml
+      - name: Verify the license report and the refusal of a license that is not accepted
+        env:
+          INPUT_EXIT_CODE: "1"
+          INPUT_FORMAT: table
+          INPUT_SEVERITY: UNKNOWN,HIGH,CRITICAL
+          INPUT_TARGET: test/fixtures/trivy/licenses
+        run: |
+          jq -e '[.Results[].Packages[]?.Name] | sort == ["@fontsource-variable/montserrat", "duplexer"]' trivy-licenses.json
+          test/expect_failure.sh 'ERROR: Licenses to review: @fontsource-variable/montserrat (OFL-1.1)' actions/trivy/scan/scan_licenses.sh
+          # Checks that a package without a license gives a warning, because Trivy reports nothing for it.
+          INPUT_EXIT_CODE=0 actions/trivy/scan/scan_licenses.sh > licenses.log
+          grep -qxF '::warning::No license found, check by hand: duplexer@0.1.2' licenses.log
+          INPUT_IGNORE_FILE=missing.yaml test/expect_failure.sh 'ERROR: Ignore file missing.yaml not found' actions/trivy/scan/scan_licenses.sh
       - name: Verify the reports were generated and the findings failed the scans
         env:
           EXPIRED_OUTCOME: ${{ steps.trivy-expired.outcome }}
@@ -1473,6 +1497,7 @@ jobs:
         [ ! -e "${GITHUB_WORKSPACE}/workflow-parts" ]
       extra-vars: |
         FIXTURE_VALUE=extra
+      license-scan: true
       mongodb-enabled: true
       task-enabled: true
       terraform-version: 1.17.2

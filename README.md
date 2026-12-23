@@ -70,7 +70,7 @@ Containers:
 - [Sign an image with Cosign](actions/cosign/sign/action.yml)
 - [Scan a Windows image with Grype](actions/grype/scan/action.yml)
 - [Setup QEMU to build images for other platforms](actions/qemu/setup/action.yml)
-- [Scan an image or a directory with Trivy](actions/trivy/scan/action.yml)
+- [Scan an image, a directory or licenses with Trivy](actions/trivy/scan/action.yml)
 - [Setup Trivy](actions/trivy/setup/action.yml)
 
 .NET:
@@ -116,6 +116,7 @@ Kubernetes:
 License compliance:
 
 - [Analyze the dependencies with FOSSA](actions/fossa/analyze/action.yml)
+- [Scan the licenses with Trivy, using `scan-type: license`](actions/trivy/scan/action.yml)
 
 MongoDB:
 
