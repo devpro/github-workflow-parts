@@ -65,7 +65,9 @@ on:
         required: false
         default: 60
       operating-system:
-        description: Operating system executing the runner
+        description: >-
+          Operating system executing the runner, Linux or Windows (for example windows-2025).
+          On Windows, the options for MongoDB and FOSSA do not work, because their tools are installed for Linux only.
         type: string
         required: false
         default: ubuntu-latest
@@ -135,6 +137,8 @@ jobs:
     timeout-minutes: ${{ inputs.timeout-minutes }}
     defaults:
       run:
+        # sets bash for every step, because the default shell of a Windows runner is PowerShell
+        shell: bash
         working-directory: ${{ inputs.working-directory }}
     steps:
       - name: Set additional variables
@@ -162,10 +166,13 @@ jobs:
             done
             echo "$ADDITIONAL_VARS" >> "$GITHUB_ENV"
           fi
+      # keeps the line endings of git, because the repository sets them with its .editorconfig and its .gitattributes
       - name: Disable git autocrlf
-        if: ${{ inputs.operating-system == 'windows-latest' }}
-        run: git config --global core.autocrlf false
+        if: ${{ runner.os == 'Windows' }}
         shell: bash
+        # Runs at the root of the workspace, because the working directory does not exist before the clone.
+        working-directory: .
+        run: git config --global core.autocrlf false
       - name: Clone repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
@@ -227,11 +234,13 @@ jobs:
         continue-on-error: true
         with:
           target-path: ${{ inputs.working-directory }}
+          artifact-name: sbom${{ runner.os == 'Windows' && '-windows' || '' }}
       - name: Archive test results
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
         with:
-          name: dotnet-test-results
+          # gives Windows its own name, because two artifacts of a run cannot have the same name, and a caller can test on both systems
+          name: dotnet-test-results${{ runner.os == 'Windows' && '-windows' || '' }}
           # Uploads the report folder, because the build, test and FOSSA actions write their results and reports there.
           path: |
             ${{ inputs.working-directory }}/report/

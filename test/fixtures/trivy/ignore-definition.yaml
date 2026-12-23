@@ -1,0 +1,10 @@
+# Ignores the findings that the derived container fixture has on purpose, only for its definition.
+misconfigurations:
+  - id: DS-0002
+    paths: [test/fixtures/container/derived/Dockerfile]
+    statement: The derived container fixture runs as root on purpose
+    expired_at: 2099-12-31
+  - id: DS-0001
+    paths: [test/fixtures/container/derived/Dockerfile]
+    statement: The derived container fixture defaults to a latest base that no registry has, so that a build fails when it does not use the base of the run
+    expired_at: 2099-12-31

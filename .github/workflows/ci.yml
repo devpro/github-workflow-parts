@@ -494,7 +494,7 @@ jobs:
     timeout-minutes: 20
     services:
       registry:
-        image: registry:3.1.3
+        image: registry:3.1.4
         ports:
           - 5000:5000
     steps:
@@ -535,7 +535,7 @@ jobs:
     timeout-minutes: 20
     services:
       registry:
-        image: registry:3.1.3
+        image: registry:3.1.4
         ports:
           - 5000:5000
     steps:
@@ -595,7 +595,7 @@ jobs:
     timeout-minutes: 20
     services:
       registry:
-        image: registry:3.1.3
+        image: registry:3.1.4
         ports:
           - 5000:5000
     steps:
@@ -817,8 +817,11 @@ jobs:
           format: sarif
           output-file: trivy-test.sarif
           severity: HIGH,CRITICAL
+      # writes the file that Trivy reads by default, so that the next scan shows an empty ignore-file input ignores nothing
+      - name: Write a .trivyignore file that ignores the finding
+        run: echo DS-0002 > .trivyignore
       # Uses the base fixture, because it runs as root and Trivy reports this as a HIGH misconfiguration.
-      - name: Scan a directory with a finding, failing on it
+      - name: Scan a directory with a finding and no ignore file, failing on it
         id: trivy-finding
         continue-on-error: true
         uses: $/actions/trivy/scan
@@ -862,6 +865,30 @@ jobs:
           format: json
           output-file: trivy-rootfs.json
           severity: HIGH,CRITICAL
+      # Accepts the font license, and has a development dependency under the LGPL, which the scan must leave out.
+      - name: Scan the licenses of a directory whose finding is accepted
+        uses: $/actions/trivy/scan
+        with:
+          scan-type: license
+          target: test/fixtures/trivy/licenses
+          format: json
+          output-file: trivy-licenses.json
+          severity: UNKNOWN,HIGH,CRITICAL
+          exit-code: "1"
+          ignore-file: test/fixtures/trivy/ignore-license.yaml
+      - name: Verify the license report and the refusal of a license that is not accepted
+        env:
+          INPUT_EXIT_CODE: "1"
+          INPUT_FORMAT: table
+          INPUT_SEVERITY: UNKNOWN,HIGH,CRITICAL
+          INPUT_TARGET: test/fixtures/trivy/licenses
+        run: |
+          jq -e '[.Results[].Packages[]?.Name] | sort == ["@fontsource-variable/montserrat", "duplexer"]' trivy-licenses.json
+          test/expect_failure.sh 'ERROR: Licenses to review: @fontsource-variable/montserrat (OFL-1.1)' actions/trivy/scan/scan_licenses.sh
+          # Checks that a package without a license gives a warning, because Trivy reports nothing for it.
+          INPUT_EXIT_CODE=0 actions/trivy/scan/scan_licenses.sh > licenses.log
+          grep -qxF '::warning::No license found, check by hand: duplexer@0.1.2' licenses.log
+          INPUT_IGNORE_FILE=missing.yaml test/expect_failure.sh 'ERROR: Ignore file missing.yaml not found' actions/trivy/scan/scan_licenses.sh
       - name: Verify the reports were generated and the findings failed the scans
         env:
           EXPIRED_OUTCOME: ${{ steps.trivy-expired.outcome }}
@@ -1165,6 +1192,20 @@ jobs:
       # The filter works only when the shell removes its quotes.
       dotnet-test-args: --report-xunit-trx --coverage --coverage-output-format cobertura --filter-not-namespace 'Fixture.Tests.LeftOut*'
 
+  # Uses windows-2025 and not windows-latest, so that the workflow must recognize Windows by the runner and not by one label.
+  test-windows-dotnet-quality:
+    name: "Test / .NET quality reusable workflow on Windows"
+    uses: $/.github/workflows/reusable-dotnet-quality.yml
+    with:
+      operating-system: windows-2025
+      working-directory: test/fixtures/dotnet
+      # Tests that the commands run in bash, because PowerShell knows neither eval nor an array of this form.
+      custom-commands: |
+        words=("two words" three)
+        [ "${#words[@]}" = 2 ]
+        [ "$(dotnet --version | cut -d . -f 1)" -ge 10 ]
+      dotnet-test-args: --report-xunit-trx --coverage --coverage-output-format cobertura --filter-not-namespace 'Fixture.Tests.LeftOut*'
+
   # Runs only when SONAR_HOST_URL gives a Sonar server, for example the local SonarQube of IstarCI.
   test-dotnet-quality-sonar:
     name: "Test / .NET quality reusable workflow with Sonar"
@@ -1218,17 +1259,19 @@ jobs:
           test -s index.html
           grep -q 'Line coverage' Summary.txt
 
+  # Uses a working directory and an ignore file whose entries name the definition by its path from the root of the repository.
   test-container-scan-on-base:
     name: "Test / Container scan reusable workflow on a base built in the run"
     uses: $/.github/workflows/reusable-container-scan.yml
     with:
-      base-image-definition: test/fixtures/container/base/Dockerfile
-      image-definition: test/fixtures/container/derived/Dockerfile
+      base-image-definition: base/Dockerfile
+      image-definition: derived/Dockerfile
       image-name: scan-test
       image-path: local
       image-tag: ${{ github.run_id }}
       severity: CRITICAL,HIGH,MEDIUM
-      trivy-ignore-file: test/fixtures/trivy/ignore-current.yaml
+      trivy-ignore-file: test/fixtures/trivy/ignore-definition.yaml
+      working-directory: test/fixtures/container
 
   test-git-check-changes:
     name: "Test / Git check-changes action"
@@ -1343,6 +1386,22 @@ jobs:
           [[ "$BRANCH_SLUG" =~ ^[a-z0-9-]+$ ]]
           [[ "$CHANGED" =~ ^(true|false)$ ]]
 
+  test-istarci-attestation:
+    name: "Test / IstarCI verify-attestation action"
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Clone repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Verify attestations made for the test
+        run: test/test_istarci_attestation.sh
+
+  istarci-attestation:
+    name: "Test / IstarCI attestation reusable workflow"
+    uses: $/.github/workflows/reusable-istarci-attestation.yml
+
   test-npm-publish:
     name: "Test / npm publish action, without publishing"
     runs-on: ubuntu-latest
@@ -1444,13 +1503,15 @@ jobs:
         task --version
         terraform version
         node -e "require('playwright').chromium.launch().then((browser) => browser.close())"
-        [ -f coverage/lcov.info ]
+        # Checks the content, because Node writes an empty report when it excludes every file, as it does by default in a test folder.
+        grep -qx 'SF:record.js' coverage/lcov.info
         # Checks that each script ran one time in this order, and that the missing scripts were skipped.
         diff <(printf '%s\n' lint format:check typecheck build test:coverage) report/scripts.log
         # Checks that the workflow parts are not in the workspace when the custom tests run.
         [ ! -e "${GITHUB_WORKSPACE}/workflow-parts" ]
       extra-vars: |
         FIXTURE_VALUE=extra
+      license-scan: true
       mongodb-enabled: true
       task-enabled: true
       terraform-version: 1.17.2

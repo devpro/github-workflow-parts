@@ -1,0 +1,48 @@
+name: Verify the IstarCI attestation of a commit
+description: |
+  Shows in the job summary the local run that IstarCI attests for the commit: its jobs, images and skipped parts.
+  Reads the attestation from the git notes of the repository, and verifies its signature with ssh-keygen.
+  Reads the allowed signers from the default branch, so that a pull request cannot approve its own key.
+  Annotates only what needs a look: a key that is not allowed, an invalid attestation or a repository that cannot be read.
+  An attestation proves that the holder of a key claims that the run passed. It does not replace the CI.
+  Needs no checkout. Linux runners with git, ssh-keygen and Node.js only (for example ubuntu-latest).
+
+inputs:
+  commit:
+    description: >-
+      Commit to verify.
+      When empty, uses the head of the pull request or the commit of the event.
+    required: false
+    default: ""
+  allowed-signers:
+    description: Path of the allowed signers file on the default branch, in the format of ssh-keygen
+    required: false
+    default: .github/istarci_allowed_signers
+  required:
+    description: Set to "true" to fail when the commit has no valid attestation
+    required: false
+    default: "false"
+  github-token:
+    description: Token that reads the repository
+    required: false
+    default: ${{ github.token }}
+
+outputs:
+  state:
+    description: Set to "valid", "none", "unknown-signer" or "invalid"
+    value: ${{ steps.verify.outputs.state }}
+
+runs:
+  using: "composite"
+  steps:
+    - name: Verify the attestation
+      id: verify
+      shell: bash
+      env:
+        COMMIT: ${{ inputs.commit || github.event.pull_request.head.sha || github.sha }}
+        SIGNERS_FILE: ${{ inputs.allowed-signers }}
+        REQUIRED: ${{ inputs.required }}
+        TOKEN: ${{ inputs.github-token }}
+        DEFAULT_BRANCH: ${{ github.event.repository.default_branch || 'main' }}
+      run: |
+        "${GITHUB_ACTION_PATH}/verify_attestation.mjs"

@@ -9,17 +9,17 @@ inputs:
   opengrep-version:
     description: Version of Opengrep to install (check latest from https://github.com/opengrep/opengrep/releases)
     required: false
-    default: "v2.1.0"
+    default: "v2.2.0"
   opengrep-sha256:
     description: >-
       SHA256 of the Opengrep binary for x64.
       Required when opengrep-version changes, because the release contains no checksum file.
     required: false
-    default: "d6a68a84c01a3d8ee933f60847decf1b4d0fd7791a26833b32b95922baf28974"  # v2.1.0
+    default: "c5c4eaa125fb86348107e90faedee4fb8dfcd69b02eede3d035a7dd798e73a74"  # v2.2.0
   opengrep-sha256-arm64:
     description: SHA256 of the Opengrep binary for arm64, required when opengrep-version changes
     required: false
-    default: "3abfc87d66f208efd143a1b408d489af934cea7d9968ab1f37dca001f9886092"  # v2.1.0
+    default: "135a399a546e555f386dec49fd66ccd4a569245d0e304b0109974c98d97470ca"  # v2.2.0
 
 runs:
   using: "composite"

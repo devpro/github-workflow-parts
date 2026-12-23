@@ -1,0 +1,51 @@
+name: Reusable - IstarCI attestation
+
+on:
+  workflow_call:
+    inputs:
+      job-name:
+        description: Job name
+        type: string
+        required: false
+        default: Local run
+      timeout-minutes:
+        description: Minutes the job may run before it is cancelled
+        type: number
+        required: false
+        default: 5
+      operating-system:
+        description: Operating system executing the runner, Linux only (for example ubuntu-latest or ubuntu-24.04-arm)
+        type: string
+        required: false
+        default: ubuntu-latest
+      allowed-signers:
+        description: Path of the allowed signers file on the default branch, in the format of ssh-keygen
+        type: string
+        required: false
+        default: .github/istarci_allowed_signers
+      required:
+        description: Fails when the commit has no valid attestation
+        type: boolean
+        required: false
+        default: false
+    outputs:
+      state:
+        description: Set to "valid", "none", "unknown-signer" or "invalid"
+        value: ${{ jobs.attestation.outputs.state }}
+
+jobs:
+  attestation:
+    name: ${{ inputs.job-name }}
+    permissions:
+      contents: read
+    runs-on: ${{ inputs.operating-system }}
+    timeout-minutes: ${{ inputs.timeout-minutes }}
+    outputs:
+      state: ${{ steps.verify.outputs.state }}
+    steps:
+      - name: Verify the attestation
+        id: verify
+        uses: $/actions/istarci/verify-attestation
+        with:
+          allowed-signers: ${{ inputs.allowed-signers }}
+          required: ${{ inputs.required }}

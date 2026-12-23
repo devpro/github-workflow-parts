@@ -35,6 +35,10 @@ Helm:
 
 - [Publish the new chart versions as GitHub releases and a chart repository on GitHub Pages](.github/workflows/reusable-helm-publication.yml)
 
+IstarCI:
+
+- [Show on a commit or a pull request the local run that IstarCI attests](.github/workflows/reusable-istarci-attestation.yml)
+
 Markup (Markdown, YAML, shell scripts, GitHub workflows and actions):
 
 - [Ensure the quality of the content](.github/workflows/reusable-markup-lint.yml)
@@ -66,7 +70,7 @@ Containers:
 - [Sign an image with Cosign](actions/cosign/sign/action.yml)
 - [Scan a Windows image with Grype](actions/grype/scan/action.yml)
 - [Setup QEMU to build images for other platforms](actions/qemu/setup/action.yml)
-- [Scan an image or a directory with Trivy](actions/trivy/scan/action.yml)
+- [Scan an image, a directory or licenses with Trivy](actions/trivy/scan/action.yml)
 - [Setup Trivy](actions/trivy/setup/action.yml)
 
 .NET:
@@ -101,6 +105,10 @@ Helm:
 - [Setup kube-linter](actions/kube-linter/setup/action.yml)
 - [Setup kubeconform](actions/kubeconform/setup/action.yml)
 
+IstarCI:
+
+- [Verify the attestation of a local run and show its detail](actions/istarci/verify-attestation/action.yml)
+
 Kubernetes:
 
 - [Setup kind and kubectl](actions/kind/setup/action.yml)
@@ -108,6 +116,7 @@ Kubernetes:
 License compliance:
 
 - [Analyze the dependencies with FOSSA](actions/fossa/analyze/action.yml)
+- [Scan the licenses with Trivy, using `scan-type: license`](actions/trivy/scan/action.yml)
 
 MongoDB:
 
