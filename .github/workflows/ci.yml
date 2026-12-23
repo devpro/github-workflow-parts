@@ -1100,13 +1100,13 @@ jobs:
             "::error::No metadata.json in ${GITHUB_WORKSPACE}/test/fixtures/puppet: set working-directory to the folder of the module" \
             env INPUT_OUTPUT_DIRECTORY="${RUNNER_TEMP}/pkg" "${GITHUB_WORKSPACE}/actions/puppet/package/build_package.sh"
 
-  # Tests the install of Ruby+Devkit, the Windows paths and the Windows facts of Puppet.
-  test-puppet-check-apply-windows:
-    name: "Test / Bundler setup, Puppet check and apply actions on Windows"
+  # Installs no Ruby and no gems, because they take minutes on Windows and test-puppet-quality already installs them there.
+  test-bundler-setup-windows:
+    name: "Test / Bundler setup action refuses a wrong Ruby installer on Windows"
     runs-on: windows-2025
-    timeout-minutes: 30
+    timeout-minutes: 10
     steps:
-      # keeps the line endings of git, because puppet-lint and RuboCop check the files as they are on Linux
+      # keeps the line endings of git, because the bash of Git does not run a script with CRLF
       - name: Disable git autocrlf
         shell: bash
         run: git config --global core.autocrlf false
@@ -1114,16 +1114,6 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           persist-credentials: false
-      - name: Install the gems of the Puppet fixtures
-        uses: $/actions/bundler/setup
-        with:
-          working-directory: test/fixtures/puppet
-      - name: Verify Ruby, Bundler and the gems are installed
-        shell: bash
-        run: |
-          [ "$(ruby -e 'print RUBY_VERSION')" = 3.4.13 ]
-          [ "$(bundle --version)" = 4.1.1 ]
-          bundle exec puppet --version
       # Asks for another version, so that the action downloads an installer, served by the fake curl.
       - name: Verify the action refuses a Ruby installer with a wrong checksum, with the expected message
         shell: bash
@@ -1138,18 +1128,8 @@ jobs:
           env PATH="${fake_bin}:${PATH}" FAKE_CURL_FILES="$downloads" GITHUB_PATH="$(mktemp)" \
             test/expect_failure.sh "::error::Checksum verification failed for rubyinstaller-devkit-3.4.12-1-x64.exe" \
             actions/bundler/setup/install_ruby.sh
-      - name: Check a module that passes every check
-        uses: $/actions/puppet/check
-        with:
-          working-directory: test/fixtures/puppet/module
-      - name: Apply the examples of the module
-        uses: $/actions/puppet/apply
-        with:
-          working-directory: test/fixtures/puppet/module
-      - name: Verify the example wrote its file
-        shell: bash
-        run: '[ "$(cat /c/Windows/Temp/puppet-fixture.txt)" = "managed by Puppet" ]'
 
+  # Tests on Windows also the install of Ruby+Devkit, the Windows paths and the Windows facts of Puppet.
   test-puppet-quality:
     name: "Test / Puppet quality reusable workflow"
     uses: $/.github/workflows/reusable-puppet-quality.yml
