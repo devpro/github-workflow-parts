@@ -39,7 +39,7 @@ on:
         required: false
         default: "24"
       operating-system:
-        description: Operating system executing the runner
+        description: Operating system executing the runner, Linux only (for example ubuntu-latest or ubuntu-24.04-arm)
         type: string
         required: false
         default: ubuntu-latest

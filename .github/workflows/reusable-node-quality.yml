@@ -70,7 +70,9 @@ on:
         required: false
         default: "24"
       operating-system:
-        description: Operating system executing the runner
+        description: >-
+          Operating system executing the runner, Linux or Windows (for example windows-2025).
+          On Windows, the options for pnpm, Task, Terraform, MongoDB, the license scan, Sonar and FOSSA do not work, because their tools are installed for Linux only.
         type: string
         required: false
         default: ubuntu-latest
@@ -200,6 +202,12 @@ jobs:
             done
             echo "$ADDITIONAL_VARS" >> "$GITHUB_ENV"
           fi
+      # keeps the line endings of git, because the repository sets them with its .editorconfig and its .gitattributes
+      - name: Disable git autocrlf
+        if: ${{ runner.os == 'Windows' }}
+        # Runs at the root of the workspace, because the working directory does not exist before the clone.
+        working-directory: .
+        run: git config --global core.autocrlf false
       - name: Clone repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:

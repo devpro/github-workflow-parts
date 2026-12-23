@@ -1192,6 +1192,20 @@ jobs:
       # The filter works only when the shell removes its quotes.
       dotnet-test-args: --report-xunit-trx --coverage --coverage-output-format cobertura --filter-not-namespace 'Fixture.Tests.LeftOut*'
 
+  # Uses windows-2025 and not windows-latest, so that the workflow must recognize Windows by the runner and not by one label.
+  test-windows-dotnet-quality:
+    name: "Test / .NET quality reusable workflow on Windows"
+    uses: $/.github/workflows/reusable-dotnet-quality.yml
+    with:
+      operating-system: windows-2025
+      working-directory: test/fixtures/dotnet
+      # Tests that the commands run in bash, because PowerShell knows neither eval nor an array of this form.
+      custom-commands: |
+        words=("two words" three)
+        [ "${#words[@]}" = 2 ]
+        [ "$(dotnet --version | cut -d . -f 1)" -ge 10 ]
+      dotnet-test-args: --report-xunit-trx --coverage --coverage-output-format cobertura --filter-not-namespace 'Fixture.Tests.LeftOut*'
+
   # Runs only when SONAR_HOST_URL gives a Sonar server, for example the local SonarQube of IstarCI.
   test-dotnet-quality-sonar:
     name: "Test / .NET quality reusable workflow with Sonar"
