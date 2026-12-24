@@ -65,7 +65,7 @@ runs:
           # Installs in a directory that the job owns, so that a hosted runner or a container needs no root access and no sudo.
           mkdir -p "${RUNNER_TEMP}/bin"
           if [ "$RUNNER_OS" = Windows ]; then
-            # Uses the tar of Windows, which reads zip archives, because some releases of Git for Windows have no unzip.
+            # uses the tar of Windows, which reads zip archives, because some releases of Git for Windows have no unzip
             "$(cygpath -u "$SYSTEMROOT")/System32/tar.exe" -xf "${SYFT_ARCHIVE}" syft.exe
             mv syft.exe "${RUNNER_TEMP}/bin/syft.exe"
             # Converts the Windows path, because bash uses the colon of the drive as a separator in PATH.

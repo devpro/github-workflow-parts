@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Scans the licenses of the production dependencies of a directory, for the step 'Run Trivy license scan' of action.yml.
-# Reads the INPUT_ variables, which have the names of the inputs of the action.
-# Lives in a file, so that a test can run it and read its messages without failing a step.
+# scans the licenses of the production dependencies of a directory, for the step 'Run Trivy license scan' of action.yml.
+# reads the INPUT_ variables, which have the names of the inputs of the action.
+# lives in a file, so that a test can run it and read its messages without failing a step.
 
 set -euo pipefail
 
