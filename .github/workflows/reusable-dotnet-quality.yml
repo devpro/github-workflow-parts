@@ -170,7 +170,7 @@ jobs:
       - name: Disable git autocrlf
         if: ${{ runner.os == 'Windows' }}
         shell: bash
-        # Runs at the root of the workspace, because the working directory does not exist before the clone.
+        # runs at the root of the workspace, because the working directory does not exist before the clone
         working-directory: .
         run: git config --global core.autocrlf false
       - name: Clone repository

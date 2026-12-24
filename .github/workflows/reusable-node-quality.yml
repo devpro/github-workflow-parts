@@ -205,7 +205,7 @@ jobs:
       # keeps the line endings of git, because the repository sets them with its .editorconfig and its .gitattributes
       - name: Disable git autocrlf
         if: ${{ runner.os == 'Windows' }}
-        # Runs at the root of the workspace, because the working directory does not exist before the clone.
+        # runs at the root of the workspace, because the working directory does not exist before the clone
         working-directory: .
         run: git config --global core.autocrlf false
       - name: Clone repository
@@ -259,7 +259,7 @@ jobs:
           if [[ -x node_modules/.bin/playwright ]]; then
             echo "playwright=true" >> "$GITHUB_OUTPUT"
           fi
-      # Runs after the installation, because pnpm-lock.yaml has no licenses and Trivy reads them from node_modules.
+      # runs after the installation, because pnpm-lock.yaml has no licenses and Trivy reads them from node_modules
       - name: Scan the licenses with Trivy
         if: ${{ inputs.license-scan }}
         uses: $/actions/trivy/scan
@@ -267,7 +267,7 @@ jobs:
           scan-type: license
           target: ${{ inputs.working-directory }}
           exit-code: "1"
-          # Skips the default file when it does not exist, but requires any other file that the caller gives.
+          # requires a file that the caller gives, but not the default one, because most repositories have no exception
           ignore-file: ${{ (inputs.license-ignore-file != '.trivyignore.yaml' || hashFiles('.trivyignore.yaml') != '') && inputs.license-ignore-file || '' }}
           severity: UNKNOWN,HIGH,CRITICAL
       - name: Install Playwright browsers

@@ -865,7 +865,7 @@ jobs:
           format: json
           output-file: trivy-rootfs.json
           severity: HIGH,CRITICAL
-      # Accepts the font license, and has a development dependency under the LGPL, which the scan must leave out.
+      # accepts the font license, and has a development dependency under the LGPL, which the scan must leave out
       - name: Scan the licenses of a directory whose finding is accepted
         uses: $/actions/trivy/scan
         with:
@@ -885,7 +885,7 @@ jobs:
         run: |
           jq -e '[.Results[].Packages[]?.Name] | sort == ["@fontsource-variable/montserrat", "duplexer"]' trivy-licenses.json
           test/expect_failure.sh 'ERROR: Licenses to review: @fontsource-variable/montserrat (OFL-1.1)' actions/trivy/scan/scan_licenses.sh
-          # Checks that a package without a license gives a warning, because Trivy reports nothing for it.
+          # checks that a package without a license gives a warning, because Trivy reports nothing for it
           INPUT_EXIT_CODE=0 actions/trivy/scan/scan_licenses.sh > licenses.log
           grep -qxF '::warning::No license found, check by hand: duplexer@0.1.2' licenses.log
           INPUT_IGNORE_FILE=missing.yaml test/expect_failure.sh 'ERROR: Ignore file missing.yaml not found' actions/trivy/scan/scan_licenses.sh
@@ -1100,7 +1100,7 @@ jobs:
             "::error::No metadata.json in ${GITHUB_WORKSPACE}/test/fixtures/puppet: set working-directory to the folder of the module" \
             env INPUT_OUTPUT_DIRECTORY="${RUNNER_TEMP}/pkg" "${GITHUB_WORKSPACE}/actions/puppet/package/build_package.sh"
 
-  # Installs no Ruby and no gems, because they take minutes on Windows and test-puppet-quality already installs them there.
+  # installs no Ruby and no gems, because they take minutes on Windows and test-puppet-quality already installs them there
   test-bundler-setup-windows:
     name: "Test / Bundler setup action refuses a wrong Ruby installer on Windows"
     runs-on: windows-2025
@@ -1129,7 +1129,7 @@ jobs:
             test/expect_failure.sh "::error::Checksum verification failed for rubyinstaller-devkit-3.4.12-1-x64.exe" \
             actions/bundler/setup/install_ruby.sh
 
-  # Tests on Windows also the install of Ruby+Devkit, the Windows paths and the Windows facts of Puppet.
+  # keeps the default Windows runner, because no other job installs Ruby and its gems on Windows, or runs Puppet there
   test-puppet-quality:
     name: "Test / Puppet quality reusable workflow"
     uses: $/.github/workflows/reusable-puppet-quality.yml
@@ -1172,14 +1172,14 @@ jobs:
       # The filter works only when the shell removes its quotes.
       dotnet-test-args: --report-xunit-trx --coverage --coverage-output-format cobertura --filter-not-namespace 'Fixture.Tests.LeftOut*'
 
-  # Uses windows-2025 and not windows-latest, so that the workflow must recognize Windows by the runner and not by one label.
+  # uses windows-2025 and not windows-latest, so that the workflow must recognize Windows by the runner and not by one label
   test-windows-dotnet-quality:
     name: "Test / .NET quality reusable workflow on Windows"
     uses: $/.github/workflows/reusable-dotnet-quality.yml
     with:
       operating-system: windows-2025
       working-directory: test/fixtures/dotnet
-      # Tests that the commands run in bash, because PowerShell knows neither eval nor an array of this form.
+      # uses a bash array, so that the commands fail in PowerShell, the default shell of the runner
       custom-commands: |
         words=("two words" three)
         [ "${#words[@]}" = 2 ]
