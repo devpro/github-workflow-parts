@@ -33,9 +33,17 @@ A consumer workflow is a few `uses:` of reusable workflows with inputs, no hand 
 
 ### Bump pass
 
-1. Replace the old SHA with the new one in every `uses:` of each repository, and remove any `workflow-parts-version`.
-2. Commit "Use workflow parts *short sha*, ..." stating what the new commit brings, then `istarci wait` repository by repository.
-3. A failure from a new check (a vulnerability found by an image scan) is fixed in its own commit, in the same pass.
+1. Establish the full list of consumers first: a search of one folder is not the list.
+   If IstarCI is installed, the `path` entries under `repos` in its user configuration, `~/.istarci/config.yml`, are the exact list.
+   Otherwise, ask for it.
+2. Take the new SHA from the remote `main`, never from a branch.
+3. Read the catalog diff from each pinned SHA to the new one, and look for what can break a caller:
+   an input added, removed or stricter, an artifact renamed, a new check, a new tool version.
+4. Compare it with the inputs that each consumer passes, and change the callers that need it.
+5. Replace the SHA in every `uses:`, and remove any `workflow-parts-version`.
+6. Check that no consumer of the list still has another SHA, and report each one, with the risks found in step 3.
+7. When a commit is asked for, commit "Use workflow parts *short sha*, ..." stating what the new commit brings, then check the pipeline of each repository.
+   A failure from a new check (a vulnerability found by an image scan) is fixed in its own commit, in the same pass.
 
 ## Conventions
 
@@ -91,13 +99,12 @@ Safety before convenience, and fewer dependencies over more.
 - `.istarci.yml` of a consumer sets the runner image per job (`ghcr.io/devpro/ubuntu-node-playwright` for browser tests),
   the jobs needing Docker,
   and `skipJobs` for jobs that must never run on the developer machine (kind's privileged node, a QEMU registration in the kernel).
-- The global ignores of image scans live in `~/.istarci/config.yml`, each with a reason and an expiry.
 
 ## Gotchas
 
 - npm keeps the lock entry of a parent package when an override is added, and may even drop the child:
   delete the lock entries of the parent and of the child, then `npm install`, and check `npm ls <child> --all` says `overridden`.
-- Use the Node.js of `~/.nvm/versions/node/v24.22.1/bin`: the shell `PATH` may resolve an older, vulnerable one.
+- Check `node --version` before an `npm install`: the shell `PATH` may resolve an older, vulnerable one.
 - A file starting with a byte order mark breaks some tools,
   and `dotnet format` fails every C# file when `.editorconfig` asks for `utf-8-bom` and the files have none.
 - `build-push` uses the Docker daemon BuildKit (`--builder default`), with one tag per platform merged by `docker buildx imagetools create`,

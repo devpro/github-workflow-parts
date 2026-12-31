@@ -494,7 +494,7 @@ jobs:
     timeout-minutes: 20
     services:
       registry:
-        image: registry:3.1.4
+        image: registry:3.1.5@sha256:b16f50434f3fc0f545c4b340b166b0d80f229c027859729bff1407396d006586
         ports:
           - 5000:5000
     steps:
@@ -535,7 +535,7 @@ jobs:
     timeout-minutes: 20
     services:
       registry:
-        image: registry:3.1.4
+        image: registry:3.1.5@sha256:b16f50434f3fc0f545c4b340b166b0d80f229c027859729bff1407396d006586
         ports:
           - 5000:5000
     steps:
@@ -595,7 +595,7 @@ jobs:
     timeout-minutes: 20
     services:
       registry:
-        image: registry:3.1.4
+        image: registry:3.1.5@sha256:b16f50434f3fc0f545c4b340b166b0d80f229c027859729bff1407396d006586
         ports:
           - 5000:5000
     steps:
